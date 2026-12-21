@@ -1,0 +1,2806 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+<!-- Запуск со значка на экране «Домой» iPhone: без адресной строки -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Fruits">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#7EC8F0">
+<title>Fruits vs Bugs</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  background: #7CC4EA;
+  overflow: hidden;
+  font-family: ui-rounded, 'SF Pro Rounded', 'Arial Rounded MT Bold', 'Nunito', Arial, sans-serif;
+  color: #4A2C17;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+canvas { display: block; }
+button { font: inherit; color: inherit; border: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+
+#ui {
+  position: fixed;
+  top: calc(10px + env(safe-area-inset-top, 0px)); /* не залезать под вырез */
+  left: calc(12px + env(safe-area-inset-left, 0px));
+  right: calc(12px + env(safe-area-inset-right, 0px));
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  z-index: 10;
+  pointer-events: none;
+}
+.stat, #menuButton {
+  background: rgba(255, 248, 228, 0.78);
+  color: #3A2213;
+  border-radius: 14px;
+  padding: 6px 14px;
+  font-weight: 700;
+  font-size: 17px;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgba(40, 20, 5, 0.2);
+}
+.stat span { color: #B32A14; }
+#menuButton { position: fixed; z-index: 30; top: calc(10px + env(safe-area-inset-top, 0px)); left: calc(12px + env(safe-area-inset-left, 0px)); min-width: 44px; height: 40px; }
+@media (max-height: 480px), (max-width: 600px) {
+  .stat { font-size: 13px; padding: 4px 10px; }
+  #ui { gap: 6px; }
+}
+
+.screen {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: calc(8px + env(safe-area-inset-top, 0px)) 12px calc(8px + env(safe-area-inset-bottom, 0px));
+  text-align: center;
+}
+#overlay, #guide { background: rgba(38, 24, 14, 0.55); }
+
+.logo { display: flex; flex-direction: column; align-items: center; transform: rotate(-2deg); filter: drop-shadow(0 6px 8px rgba(10, 30, 60, 0.35)); }
+.logo svg { display: block; height: min(25vh, 19vw); width: auto; max-width: 92vw; }
+.logo i { font-style: normal; font-weight: 900; font-size: min(5vh, 5vw); line-height: 1; color: #3A2213; background: #FFD84A; border: 3px solid #3A2213; border-radius: 50%; padding: 0.3em 0.55em 0.4em; margin: -0.9em 0 -0.9em; z-index: 1; }
+
+.main, .side {
+  border-radius: 18px;
+  font-weight: 800;
+  padding: 12px 34px;
+  font-size: 21px;
+  min-height: 46px;
+}
+.main { background: #D9401F; color: #FFFDF3; box-shadow: 0 5px 0 #A9321A; }
+.side { background: rgba(255, 248, 228, 0.82); color: #3A2213; box-shadow: 0 3px 10px rgba(40, 20, 5, 0.22); font-size: 16px; padding: 9px 18px; }
+.main:active, .side:active, #menuButton:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(74, 44, 23, 0.4); }
+.card .side { background: #F3DCAA; }
+.row { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+
+.card {
+  background: #FFF6DF;
+  border-radius: 26px;
+  box-shadow: 0 7px 0 #C79B5E, 0 14px 30px rgba(40, 20, 5, 0.35);
+  padding: 20px 34px 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  max-width: 94vw;
+  max-height: 94vh;
+}
+.title svg { display: block; height: 78px; width: auto; max-width: 78vw; }
+#overlayCard { min-width: 320px; padding-top: 12px; gap: 10px; background: rgba(255, 248, 228, 0.97); }
+#overlayText { font-size: 19px; font-weight: 700; }
+#overlaySlices { display: flex; gap: 14px; align-items: center; }
+#overlaySlices svg { width: 66px; height: 66px; animation: slice 0.45s backwards; }
+#overlaySlices svg:nth-child(2) { width: 78px; height: 78px; }
+#overlaySlices svg:not(.won) { filter: grayscale(1); opacity: 0.28; }
+@keyframes slice { from { transform: translateY(-40px) rotate(-90deg) scale(0.3); opacity: 0; } }
+#overlayPoints { display: flex; align-items: center; gap: 12px; }
+#overlayScore { font-size: 40px; line-height: 1; font-weight: 900; color: #3A2213; font-variant-numeric: tabular-nums; }
+#ribbon { background: #7A35B8; color: #FFF; font-weight: 800; font-size: 14px; padding: 5px 20px 6px 12px; clip-path: polygon(0 0, 100% 0, calc(100% - 9px) 50%, 100% 100%, 0 100%); }
+#guide .card { padding: 14px; background: rgba(255, 248, 228, 0.97); }
+#teams { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: stretch; width: min(980px, 92vw); overflow-y: auto; touch-action: pan-y; }
+.team { border-radius: 18px; padding: 8px 10px 10px; }
+.team h2 { font-size: 20px; font-weight: 900; margin-bottom: 6px; }
+.fruits { background: #DDF2B8; } .fruits h2 { color: #235F1C; }
+.bugs { background: #E8D3F7; } .bugs h2 { color: #54208A; }
+.team { display: flex; flex-direction: column; }
+.pair { flex: 1; align-content: space-evenly; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.vs { align-self: center; font-weight: 900; font-size: 20px; background: #FFD84A; border: 3px solid #3A2213; border-radius: 50%; width: 46px; height: 46px; display: grid; place-items: center; margin: 0 -18px; z-index: 1; }
+.hero { display: flex; align-items: center; gap: 8px; text-align: left; color: #3A2213; font-size: 14px; line-height: 1.2; }
+.hero canvas { width: 64px; height: 64px; flex: none; }
+.hero b { display: block; font-size: 16px; }
+@media (max-height: 480px) { /* телефон горизонтально */
+  .screen { gap: 9px; }
+  .card { padding: 12px 26px 16px; gap: 8px; }
+  .title svg { height: 62px; }
+  #overlayText { font-size: 16px; }
+  #overlaySlices svg { width: 52px; height: 52px; }
+  #overlaySlices svg:nth-child(2) { width: 62px; height: 62px; }
+  #overlayScore { font-size: 33px; }
+  .team h2 { font-size: 17px; margin-bottom: 2px; }
+  .hero { font-size: 12.5px; }
+  .hero b { font-size: 14.5px; }
+  .main { font-size: 18px; padding: 8px 28px; min-height: 44px; }
+  .side { font-size: 14px; min-height: 40px; padding: 7px 14px; }
+  .hero canvas { width: 52px; height: 52px; }
+}
+@media (orientation: portrait) { #menu { justify-content: flex-start; padding-top: 9vh; } .logo svg { height: min(16vh, 25vw); } #teams { grid-template-columns: 1fr; max-height: 72vh; } .vs { justify-self: center; margin: -18px 0; } }
+@media (prefers-reduced-motion: reduce) { #overlaySlices svg { animation: none; } }
+</style>
+</head>
+<body>
+<canvas id="canvas"></canvas>
+<button id="menuButton" onclick="openMenu()" hidden>Menu</button>
+<div id="ui" hidden>
+  <div class="stat">Level <span id="level">1</span></div>
+  <div class="stat">Score <span id="score">0</span></div>
+  <div class="stat">Fruits <span id="fruits">3</span></div>
+</div>
+<div id="menu" class="screen">
+  <h1 id="logo" class="logo" aria-label="Fruits vs Bugs"></h1>
+  <button id="playButton" class="main" onclick="play()">Play</button>
+  <div class="row">
+    <button id="newButton" class="side" onclick="askNewGame()">New game</button>
+    <button class="side" onclick="openGuide()">Who’s who</button>
+    <button id="soundButton" class="side" onclick="toggleSound()">Sound: on</button>
+  </div>
+</div>
+<div id="guide" class="screen" hidden>
+  <div class="card">
+    <div id="teams">
+      <section class="team fruits"><h2>Fruits</h2><div id="teamFruits" class="pair"></div></section>
+      <div class="vs">vs</div>
+      <section class="team bugs"><h2>Bugs</h2><div id="teamBugs" class="pair"></div></section>
+    </div>
+    <button class="main" onclick="document.getElementById('guide').hidden = true">Got it</button>
+  </div>
+</div>
+<div id="overlay" class="screen" hidden>
+  <div class="card" id="overlayCard">
+    <h1 id="overlayTitle" class="title"></h1>
+    <div id="overlaySlices"></div>
+    <div id="overlayPoints"><span id="overlayScore"></span><span id="ribbon">New record!</span></div>
+    <p id="overlayText"></p>
+    <button id="overlayButton" class="main" onclick="nextLevel()">Next level</button>
+    <button id="otherButton" class="side" onclick="otherLevel()">Another level</button>
+  </div>
+</div>
+<script>
+// ---------- Звук ----------
+// Всё синтезируется на лету: мягкие тона и шорохи через общий фильтр и лёгкое эхо.
+let audioCtx = null;
+let soundsEnabled = true;
+let soundOut = null, noiseBuffer = null;
+const lastPlayed = {};
+
+function initAudio() {
+  if (!audioCtx) {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) { soundsEnabled = false; return; }
+    audioCtx = new Ctx();
+    setupAudio();
+  }
+  if (audioCtx.state === 'suspended') audioCtx.resume(); // для iPhone
+}
+
+function setupAudio() {
+  const c = audioCtx, rate = c.sampleRate;
+  soundOut = c.createGain();
+  soundOut.gain.value = 0.7;
+  const soft = c.createBiquadFilter(); // убирает резкий верх
+  soft.type = 'lowpass';
+  soft.frequency.value = 5200;
+  const limit = c.createDynamicsCompressor(); // много звуков сразу не оглушают
+  limit.threshold.value = -16;
+  soundOut.connect(soft);
+  soft.connect(limit);
+  limit.connect(c.destination);
+  const room = c.createBuffer(2, rate * 0.9, rate); // эхо небольшой поляны
+  for (let ch = 0; ch < 2; ch++) {
+    const d = room.getChannelData(ch);
+    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3);
+  }
+  const echo = c.createConvolver(), wet = c.createGain();
+  echo.buffer = room;
+  wet.gain.value = 0.16;
+  soft.connect(echo);
+  echo.connect(wet);
+  wet.connect(limit);
+  noiseBuffer = c.createBuffer(1, rate, rate);
+  const n = noiseBuffer.getChannelData(0);
+  for (let i = 0; i < n.length; i++) n[i] = Math.random() * 2 - 1;
+}
+
+// Один и тот же звук не чаще раза в 60 мс
+function ready(name) {
+  if (!soundsEnabled || !audioCtx || !soundOut) return false;
+  const t = audioCtx.currentTime;
+  if (t - (lastPlayed[name] ?? -1) < 0.06) return false;
+  lastPlayed[name] = t;
+  return true;
+}
+
+function fade(at, length, volume, attack) {
+  const g = audioCtx.createGain();
+  g.gain.setValueAtTime(0.0001, at);
+  g.gain.exponentialRampToValueAtTime(volume, at + attack);
+  g.gain.exponentialRampToValueAtTime(0.0001, at + length);
+  g.connect(soundOut);
+  return g;
+}
+
+// Тон: от частоты from к частоте to, через delay секунд
+function tone(from, to, delay, length, volume, type = 'sine', attack = 0.008) {
+  const at = audioCtx.currentTime + delay, osc = audioCtx.createOscillator();
+  osc.type = type;
+  osc.frequency.setValueAtTime(from, at);
+  osc.frequency.exponentialRampToValueAtTime(to, at + length * 0.7);
+  osc.connect(fade(at, length, volume, attack));
+  osc.start(at);
+  osc.stop(at + length + 0.02);
+}
+
+// Шорох: шум через фильтр, частота фильтра едет от from к to
+function rustle(from, to, delay, length, volume, type = 'lowpass', attack = 0.005) {
+  const at = audioCtx.currentTime + delay, src = audioCtx.createBufferSource(), f = audioCtx.createBiquadFilter();
+  src.buffer = noiseBuffer;
+  f.type = type;
+  f.Q.value = 0.8;
+  f.frequency.setValueAtTime(from, at);
+  f.frequency.exponentialRampToValueAtTime(to, at + length);
+  src.connect(f);
+  f.connect(fade(at, length, volume, attack));
+  src.start(at, Math.random() * 0.4);
+  src.stop(at + length + 0.02);
+}
+
+// Нота деревянных колокольчиков
+function chime(freq, delay, volume) {
+  tone(freq, freq, delay, 0.7, volume, 'sine', 0.004);
+  tone(freq * 4, freq * 4, delay, 0.14, volume * 0.18, 'sine', 0.003);
+}
+
+function playShoot() { // резинка и взмах
+  if (!ready('shoot')) return;
+  tone(150, 330, 0, 0.16, 0.28, 'triangle');
+  rustle(500, 1800, 0.03, 0.28, 0.16, 'bandpass', 0.06);
+}
+
+function playBlockDestroy(type) {
+  if (!ready(type)) return;
+  const k = 0.9 + Math.random() * 0.2; // каждый раз чуть по-разному
+  if (type === 'stone' || type === 'brick') {
+    tone((type === 'brick' ? 165 : 120) * k, 62, 0, 0.22, 0.4);
+    rustle(700, 180, 0, 0.26, 0.3);
+  } else if (type === 'glass') {
+    [1320, 1760, 2090, 2640].forEach((f, i) => tone(f * k, f * k, i * 0.035, 0.32, 0.06));
+    rustle(3200, 4200, 0, 0.1, 0.07, 'bandpass');
+  } else {
+    tone(235 * k, 150, 0, 0.14, 0.36);
+    tone(340 * k, 250, 0.05, 0.1, 0.14);
+    rustle(1300, 350, 0, 0.12, 0.26);
+  }
+}
+
+function playBugHit() { // мягкий хлопок и короткий писк
+  if (!ready('bug')) return;
+  tone(300, 110, 0, 0.12, 0.34);
+  tone(560, 840, 0.06, 0.13, 0.12, 'triangle');
+}
+
+function playDash() {
+  if (!ready('dash')) return;
+  rustle(600, 3000, 0, 0.32, 0.26, 'bandpass', 0.07);
+  tone(420, 780, 0, 0.2, 0.1, 'triangle', 0.03);
+}
+
+function playSplit() {
+  if (ready('split')) [523, 659, 784].forEach((f, i) => tone(f, f * 1.25, i * 0.06, 0.13, 0.2));
+}
+
+function playClank() { // слетел шлем
+  if (!ready('clank')) return;
+  [740, 1110, 1570].forEach((f, i) => tone(f, f * 0.97, i * 0.012, 0.35, 0.09, 'triangle'));
+  rustle(2600, 900, 0, 0.08, 0.16, 'bandpass');
+}
+
+function playBoing() { // отскок бананчика
+  if (!ready('boing')) return;
+  const k = 0.85 + Math.random() * 0.4;
+  tone(190 * k, 430 * k, 0, 0.13, 0.26, 'triangle');
+  tone(430 * k, 260 * k, 0.1, 0.12, 0.12);
+}
+
+function playGas() {
+  if (!ready('gas')) return;
+  rustle(900, 260, 0, 0.9, 0.24, 'lowpass', 0.05);
+  tone(150, 78, 0, 0.5, 0.2, 'triangle', 0.02);
+}
+
+function playSplat() { // лопнул арбузик
+  if (!ready('splat')) return;
+  tone(170, 48, 0, 0.35, 0.5);
+  rustle(2200, 240, 0, 0.35, 0.36);
+  [620, 540, 700, 480].forEach((f, i) => tone(f, f * 0.7, 0.06 + i * 0.035, 0.05, 0.07));
+}
+
+function playFeather(i) { if (ready('feather' + i)) chime([784, 988, 1175][i], 0, 0.2); }
+
+function playVictory() {
+  if (ready('win')) [392, 494, 587, 740, 784].forEach((f, i) => chime(f, i * 0.11, 0.2));
+}
+
+function playFail() {
+  if (!ready('fail')) return;
+  tone(330, 311, 0, 0.45, 0.2, 'triangle', 0.02);
+  tone(262, 233, 0.28, 0.7, 0.2, 'triangle', 0.02);
+}
+
+const canvas = document.getElementById('canvas');
+let ctx = canvas.getContext('2d'); // на время портретов подменяется
+
+// ---------- Мир и экран ----------
+// Мир всегда одного размера, а картинка подгоняется под экран:
+// уровень одинаков на телефоне и на компьютере.
+const WORLD_W = 1280, WORLD_H = 720, GROUND_Y = 680;
+let W, H, dpr = 1, scale = 1, offX = 0, offY = 0;
+let viewL = 0, viewR = WORLD_W; // видимые края мира, от них отскакивают фрукты
+
+function resize() {
+  W = window.innerWidth;
+  H = window.innerHeight;
+  dpr = Math.min(2, window.devicePixelRatio || 1); // чёткая картинка на телефоне
+  canvas.width = Math.round(W * dpr);
+  canvas.height = Math.round(H * dpr);
+  canvas.style.width = W + 'px';
+  canvas.style.height = H + 'px';
+  scale = Math.min(W / WORLD_W, H / WORLD_H);
+  offX = (W - WORLD_W * scale) / 2;
+  offY = (H - WORLD_H * scale) * 0.6;
+  viewL = -offX / scale;
+  viewR = WORLD_W + offX / scale;
+}
+resize();
+window.addEventListener('resize', resize);
+// iPhone сообщает верный размер не сразу после поворота и запуска
+for (const ev of ['orientationchange', 'pageshow']) window.addEventListener(ev, () => { setTimeout(resize, 100); setTimeout(resize, 500); });
+
+// ---------- Настройки ----------
+const STEP = 1 / 60;          // шаг игры, не зависит от частоты экрана
+const SUBSTEPS = 8;           // мелких шагов физики внутри одного шага
+const GRAVITY = 1800;
+const AIR = 0.6;              // сопротивление воздуха для фруктов
+const SLING_X = 192, SLING_Y = 504;
+const SLING_RANGE = 150;
+const SHOT_SPEED = 10.8;      // сила выстрела: скорость на пиксель натяжения
+const MIN_PULL = 15;          // меньше этого - выстрел отменяется
+const SHOOT_COOLDOWN = 1;     // секунд между выстрелами
+
+const MATERIALS = {
+  wood:  { density: 1.0, hp: 1400, color: '#8B4513', score: 100 },
+  stone: { density: 2.0, hp: 4200, color: '#696969', score: 200 },
+  brick: { density: 1.6, hp: 2400, color: '#B5533C', score: 150 },
+  glass: { density: 1.1, hp: 350,  color: '#ADD8E6', score: 50 },
+  crate: { density: 0.9, hp: 260,  color: '#E9B44C', score: 150 } // взрывается
+};
+const BUG_HP = 600, HELMET_HIT = 320; // какой удар сбивает шлем
+const CRATE_HIT = 260;         // с какой скорости удара взрывается динамит
+const MIN_HIT = 130;          // слабые касания урона не наносят
+
+// ---------- Физика ----------
+let bodies = [];
+let contacts = new Map();
+let damageOn = true;
+let wind = 0;                 // ускорение летящей фрукты от ветра
+const ground = { kind: 'ground', box: true, x: WORLD_W / 2, y: GROUND_Y + 200, hw: 6000, hh: 200,
+                 a: 0, vx: 0, vy: 0, w: 0, im: 0, ii: 0, sleep: true, id: 0 };
+let nextId = 1;
+
+function makeBox(x, y, w, h, type) {
+  const m = w * h * MATERIALS[type].density / 1000;
+  return { id: nextId++, kind: 'block', box: true, type, x, y, hw: w / 2, hh: h / 2, a: 0,
+           vx: 0, vy: 0, w: 0, im: 1 / m, ii: 12 / (m * (w * w + h * h)),
+           hp: MATERIALS[type].hp, maxHp: MATERIALS[type].hp, sleep: true, still: 0 };
+}
+
+function makeCircle(kind, x, y, r, m) {
+  return { id: nextId++, kind, box: false, x, y, r, a: 0, vx: 0, vy: 0, w: 0,
+           im: 1 / m, ii: 2 / (m * r * r), hp: BUG_HP, maxHp: BUG_HP, sleep: true, still: 0 };
+}
+
+function radiusOf(b) { return b.box ? Math.hypot(b.hw, b.hh) : b.r; }
+
+function corners(b) {
+  const c = Math.cos(b.a), s = Math.sin(b.a), x = b.hw, y = b.hh;
+  return [[-x, -y], [x, -y], [x, y], [-x, y]].map(([px, py]) => [b.x + c * px - s * py, b.y + s * px + c * py]);
+}
+// Нормали граней: верх, право, низ, лево (в том же порядке, что и углы)
+function normals(b) {
+  const c = Math.cos(b.a), s = Math.sin(b.a);
+  return [[s, -c], [c, s], [-s, c], [-c, -s]];
+}
+
+function bestFace(va, na, vb) {
+  let best = -Infinity, face = 0;
+  for (let i = 0; i < 4; i++) {
+    let min = Infinity;
+    for (const v of vb) min = Math.min(min, (v[0] - va[i][0]) * na[i][0] + (v[1] - va[i][1]) * na[i][1]);
+    if (min > best) { best = min; face = i; }
+  }
+  return [best, face];
+}
+
+function boxBox(A, B) {
+  const va = corners(A), vb = corners(B), na = normals(A), nb = normals(B);
+  const [sa, fa] = bestFace(va, na, vb);
+  if (sa > 0) return [];
+  const [sb, fb] = bestFace(vb, nb, va);
+  if (sb > 0) return [];
+  const flip = sb > sa + 0.1;
+  const rv = flip ? vb : va, n = (flip ? nb : na)[flip ? fb : fa], rf = flip ? fb : fa;
+  const iv = flip ? va : vb, inn = flip ? na : nb;
+  let inc = 0, low = Infinity;
+  for (let i = 0; i < 4; i++) {
+    const d = inn[i][0] * n[0] + inn[i][1] * n[1];
+    if (d < low) { low = d; inc = i; }
+  }
+  const r1 = rv[rf], r2 = rv[(rf + 1) % 4];
+  let p = [iv[inc], iv[(inc + 1) % 4]];
+  const len = Math.hypot(r2[0] - r1[0], r2[1] - r1[1]);
+  const t = [(r2[0] - r1[0]) / len, (r2[1] - r1[1]) / len];
+  const along = q => (q[0] - r1[0]) * t[0] + (q[1] - r1[1]) * t[1];
+  const d0 = along(p[0]), d1 = along(p[1]);
+  if (Math.max(d0, d1) < 0 || Math.min(d0, d1) > len) return [];
+  const cut = d => {
+    const lim = Math.max(0, Math.min(len, d)), k = d1 === d0 ? 0 : (lim - d0) / (d1 - d0);
+    return [p[0][0] + (p[1][0] - p[0][0]) * k, p[0][1] + (p[1][1] - p[0][1]) * k];
+  };
+  const out = [];
+  [cut(d0), cut(d1)].forEach((q, i) => {
+    const sep = (q[0] - r1[0]) * n[0] + (q[1] - r1[1]) * n[1];
+    if (sep <= 0) out.push({ x: q[0], y: q[1], nx: flip ? -n[0] : n[0], ny: flip ? -n[1] : n[1],
+                             pen: -sep, f: (flip ? 100 : 0) + rf * 10 + inc * 2 + i });
+  });
+  return out;
+}
+
+function boxCircle(B, C) {
+  const c = Math.cos(B.a), s = Math.sin(B.a), dx = C.x - B.x, dy = C.y - B.y;
+  const lx = c * dx + s * dy, ly = -s * dx + c * dy;
+  let qx = Math.max(-B.hw, Math.min(B.hw, lx)), qy = Math.max(-B.hh, Math.min(B.hh, ly)), nx, ny, pen;
+  if (qx === lx && qy === ly) { // центр круга внутри блока
+    const ex = B.hw - Math.abs(lx), ey = B.hh - Math.abs(ly);
+    if (ex < ey) { nx = lx < 0 ? -1 : 1; ny = 0; pen = ex + C.r; qx = nx * B.hw; }
+    else { nx = 0; ny = ly < 0 ? -1 : 1; pen = ey + C.r; qy = ny * B.hh; }
+  } else {
+    const d = Math.hypot(lx - qx, ly - qy);
+    if (d >= C.r) return [];
+    nx = (lx - qx) / d; ny = (ly - qy) / d; pen = C.r - d;
+  }
+  return [{ x: B.x + c * qx - s * qy, y: B.y + s * qx + c * qy, nx: c * nx - s * ny, ny: s * nx + c * ny, pen, f: 0 }];
+}
+
+function circleCircle(A, B) {
+  const dx = B.x - A.x, dy = B.y - A.y, d = Math.hypot(dx, dy);
+  if (d >= A.r + B.r) return [];
+  const nx = d ? dx / d : 1, ny = d ? dy / d : 0;
+  return [{ x: A.x + nx * A.r, y: A.y + ny * A.r, nx, ny, pen: A.r + B.r - d, f: 0 }];
+}
+
+function wake(b) { if (b.im) { b.sleep = false; b.still = 0; } }
+
+function wakeAround(b) {
+  const r = radiusOf(b) + 6;
+  for (const o of bodies) if (o !== b && Math.hypot(o.x - b.x, o.y - b.y) < r + radiusOf(o)) wake(o);
+}
+
+function hit(b, power, other, p) {
+  if (!damageOn || b.dead || (b.kind !== 'block' && b.kind !== 'bug')) return;
+  if (b.kind === 'bug') {
+    if (b.guard > 0) return;
+    if (b.fly && (other.kind === 'fruit' || other.kind === 'bird')) { b.dead = b.shotDown = true; return; }
+    if (other.kind === 'fruit' || other.kind === 'bird') power *= 3; // прямое попадание фруктом или птицей
+    if (b.armor) { if (power >= HELMET_HIT) loseHelmet(b, other); return; }
+  }
+  if (power < MIN_HIT) return;
+  b.hp -= b.type === 'crate' ? b.hp : power;
+  if (b.hp <= 0) b.dead = true;
+  else if (b.kind === 'block') addCrack(b, p);
+}
+
+// Шлем слетает и дальше живёт сам: катится и может стукнуть соседа
+let spawns = [];
+function loseHelmet(b, other) {
+  b.armor = false;
+  b.guard = 0.35;             // тот же удар не должен сразу и добить
+  b.dazed = 1.2;
+  const h = makeCircle('helmet', b.x, b.y - b.r - 11, 11, 3);
+  h.vx = (other && other.vx || 0) * 0.35 + (Math.random() - 0.5) * 160;
+  h.vy = -340;
+  h.w = (Math.random() - 0.5) * 20;
+  h.sleep = false;
+  spawns.push(h);
+  playClank();
+  addScore(100, b);
+}
+
+// ---------- Трещины ----------
+// Расходятся от места удара и растут, пока блок теряет прочность. У каждого материала свои.
+function crackLine(x, y, angle, length, step, bend) {
+  const pts = [[x, y]];
+  for (let d = 0; d < length; d += step) {
+    const a = angle + (Math.random() - 0.5) * 2 * bend;
+    x += Math.cos(a) * step; y += Math.sin(a) * step;
+    pts.push([x, y]);
+  }
+  return pts;
+}
+
+function makeCrack(b, x, y) {
+  const big = Math.max(b.hw, b.hh), inward = Math.hypot(x, y) < 4 ? Math.random() * 6.28 : Math.atan2(-y, -x);
+  const main = [], thin = [];
+  if (b.type === 'glass') { // паутина: лучи и кольца
+    const rays = 9, turn = Math.random(), dirs = [];
+    for (let i = 0; i < rays; i++) {
+      const a = turn + (i + (Math.random() - 0.5) * 0.5) * Math.PI * 2 / rays;
+      dirs.push(a);
+      (i % 2 ? thin : main).push(crackLine(x, y, a, big * (0.7 + Math.random() * 0.9), 11, 0.13));
+    }
+    for (const r of [9, 20, 34]) {
+      const ring = dirs.map(a => { const q = r * (0.85 + Math.random() * 0.3); return [x + Math.cos(a) * q, y + Math.sin(a) * q]; });
+      thin.push([...ring, ring[0]]);
+    }
+  } else if (b.type === 'brick') { // по швам, лесенкой
+    for (const s of [-1, 1]) {
+      const pts = [[x, y]];
+      let px = x, py = y;
+      const dx = Math.cos(inward), dy = Math.sin(inward);
+      for (let i = 0; i < 9; i++) {
+        if (i % 2 === (s > 0 ? 0 : 1)) px += (Math.abs(dx) > 0.35 ? Math.sign(dx) : s) * (7 + Math.random() * 7);
+        else py += (Math.abs(dy) > 0.35 ? Math.sign(dy) : s) * (5 + Math.random() * 5);
+        pts.push([px, py]);
+      }
+      (s > 0 ? main : thin).push(pts);
+    }
+    thin.push(crackLine(x, y, inward, big * 0.5, 6, 0.8));
+  } else if (b.type === 'stone') { // ветвистые
+    for (const d of [-0.75, 0.05, 0.8]) {
+      const pts = crackLine(x, y, inward + d, big * (d > 0 && d < 0.5 ? 1.9 : 1.1), 9, 0.6);
+      main.push(pts);
+      for (const i of [2, 4]) if (pts[i]) thin.push(crackLine(...pts[i], inward + d + (Math.random() < 0.5 ? -1 : 1), big * 0.5, 7, 0.5));
+    }
+  } else { // дерево колется вдоль волокон
+    const along = b.hw >= b.hh ? 0 : Math.PI / 2, side = Math.min(b.hw, b.hh);
+    [0, -0.45, 0.4].forEach((d, i) => {
+      const sx = x * 0.8 + (along ? d * side : 0), sy = y * 0.8 + (along ? 0 : d * side);
+      const back = crackLine(sx, sy, along + Math.PI, big * (0.5 + Math.random() * 0.5), 9, 0.16);
+      const on = crackLine(sx, sy, along, big * (0.5 + Math.random() * 0.5), 9, 0.16);
+      (i ? thin : main).push(back, on);
+      thin.push(crackLine(...on[Math.min(2, on.length - 1)], along + 0.7, 9, 5, 0.2), crackLine(...back[Math.min(2, back.length - 1)], along + Math.PI - 0.7, 9, 5, 0.2));
+    });
+  }
+  return { x, y, main, thin };
+}
+
+function addCrack(b, p) {
+  if (!b.cracks) b.cracks = [];
+  const lost = 1 - b.hp / b.maxHp;
+  if (b.cracks.length > 2 || b.cracks.length && lost < b.cracks.length * 0.28) return;
+  const c = Math.cos(b.a), s = Math.sin(b.a), dx = (p ? p.x : b.x) - b.x, dy = (p ? p.y : b.y) - b.y;
+  const x = Math.max(-b.hw, Math.min(b.hw, c * dx + s * dy)), y = Math.max(-b.hh, Math.min(b.hh, -s * dx + c * dy));
+  b.cracks.push(makeCrack(b, x, y));
+}
+
+function drawCracks(b) {
+  const k = Math.min(1, 0.4 + (1 - b.hp / b.maxHp) * 0.85), glass = b.type === 'glass';
+  const trace = (lines, width, color, shift) => {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    for (const pts of lines) {
+      const n = Math.max(2, Math.ceil(pts.length * k));
+      ctx.moveTo(pts[0][0] + shift, pts[0][1] + shift);
+      for (let i = 1; i < n && i < pts.length; i++) ctx.lineTo(pts[i][0] + shift, pts[i][1] + shift);
+    }
+    ctx.stroke();
+  };
+  ctx.lineJoin = 'round';
+  for (const c of b.cracks) {
+    if (glass) {
+      trace(c.thin, 1, 'rgba(255, 255, 255, 0.75)', 0);
+      trace(c.main, 1.7, '#FFFFFF', 0);
+      circle(c.x, c.y, 3.5, 'rgba(255, 255, 255, 0.9)');
+    } else {
+      trace(c.main, 1.6, 'rgba(255, 255, 255, 0.3)', 1.3); // светлый край даёт глубину
+      trace(c.thin, 1.1, 'rgba(25, 14, 8, 0.6)', 0);
+      trace(c.main, 2.5, 'rgba(25, 14, 8, 0.85)', 0);
+    }
+  }
+  ctx.lineJoin = 'miter';
+}
+
+function physicsStep(h) {
+  for (const b of bodies) {
+    if (b.sleep) continue;
+    if (b.fly) { steer(b, h); continue; }
+    b.vy += GRAVITY * h * (b.glide > 0 ? 0.2 : 1);
+    if (b.glide > 0) b.glide -= h;
+    if (b.kind === 'fruit') {
+      b.vx *= 1 - AIR * h;
+      if (!b.touched) b.vx += wind * h;
+    }
+    b.w *= 1 - (b.box ? 0.4 : 3) * h;
+  }
+  const next = new Map(), list = [];
+  const all = [ground, ...bodies];
+  for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) {
+    let A = all[i], B = all[j];
+    if (A.sleep && B.sleep) continue;
+    if (A.fly || B.fly) { const o = A.fly ? B : A; if (o.kind !== 'fruit' && o.kind !== 'bird') continue; } // в полёте сквозь ветки и стены, но не сквозь фрукт
+    if (A !== ground) {
+      const r = radiusOf(A) + radiusOf(B);
+      if (Math.abs(A.x - B.x) > r || Math.abs(A.y - B.y) > r) continue;
+    } else if (B.y + radiusOf(B) < GROUND_Y) continue;
+    if (!A.box && B.box) [A, B] = [B, A];
+    const pts = A.box ? (B.box ? boxBox(A, B) : boxCircle(A, B)) : circleCircle(A, B);
+    if (!pts.length) continue;
+    const key = A.id * 100000 + B.id, old = contacts.get(key);
+
+    // Спящий блок просыпается, если его толкают или уходит опора
+    if (A.sleep !== B.sleep && A !== ground) {
+      const mover = A.sleep ? B : A;
+      if (Math.hypot(mover.vx, mover.vy) + Math.abs(mover.w) * radiusOf(mover) > 25) { wake(A); wake(B); }
+    }
+    if (!old) { // новый удар
+      A.touched = B.touched = true;
+      const p = pts.reduce((m, q) => q.pen > m.pen ? q : m);
+      const rvx = B.vx - B.w * (p.y - B.y) - A.vx + A.w * (p.y - A.y);
+      const rvy = B.vy + B.w * (p.x - B.x) - A.vy - A.w * (p.x - A.x);
+      const vn = -(rvx * p.nx + rvy * p.ny);
+      if (vn > 0) {
+        if (damageOn) { impactEffect(A, vn, p); impactEffect(B, vn, p); }
+        const power = vn / (A.im + B.im);
+        if (damageOn && icicles.length && vn > 300) shakeIcicles(p.x, p.y, 120);
+        hit(A, power, B, p); hit(B, power, A, p);
+        if (damageOn && vn > CRATE_HIT) for (const o of [A, B]) if (o.type === 'crate') o.dead = true; // важна скорость, а не вес
+        for (const o of [A, B]) if (o.hops && vn > 150) o.bounced = true;
+        if (A.dead || B.dead) { // преграда разбилась: ударивший теряет часть скорости, но летит дальше
+          for (const [o, d] of [[A, B], [B, A]]) if (!o.dead && d.dead && o.im) {
+            const keep = d.kind === 'bug' || d.type === 'glass' ? 0.75 : o.kind === 'fruit' ? FRUITS[o.type].keep : o.kind === 'bird' ? BIRDS[o.fat ? 'fat' : 'small'].keep : 0.45;
+            o.vx *= keep; o.vy *= keep;
+          }
+          continue;
+        }
+      }
+    }
+    const pair = { A, B, pts };
+    next.set(key, pair);
+    list.push(pair);
+    for (const p of pts) {
+      const ima = A.sleep ? 0 : A.im, imb = B.sleep ? 0 : B.im, iia = A.sleep ? 0 : A.ii, iib = B.sleep ? 0 : B.ii;
+      p.ax = p.x - A.x; p.ay = p.y - A.y; p.bx = p.x - B.x; p.by = p.y - B.y;
+      const an = p.ax * p.ny - p.ay * p.nx, bn = p.bx * p.ny - p.by * p.nx;
+      const tx = -p.ny, ty = p.nx, at = p.ax * ty - p.ay * tx, bt = p.bx * ty - p.by * tx;
+      p.mn = 1 / (ima + imb + iia * an * an + iib * bn * bn);
+      p.mt = 1 / (ima + imb + iia * at * at + iib * bt * bt);
+      p.bias = Math.min(80, 0.15 / h * Math.max(0, p.pen - 0.4));
+      const vn = (B.vx - B.w * p.by - A.vx + A.w * p.ay) * p.nx + (B.vy + B.w * p.bx - A.vy - A.w * p.ax) * p.ny;
+      const e = A.kind === 'fruit' || B.kind === 'fruit' ? 0.4 : 0.1;
+      if (!old && vn < -80) p.bias = Math.max(p.bias, -vn * e);
+      const was = old && old.pts.find(q => q.f === p.f);
+      p.jn = was ? was.jn : 0; p.jt = was ? was.jt : 0;
+      push(A, B, p, p.jn * p.nx - p.jt * p.ny, p.jn * p.ny + p.jt * p.nx);
+    }
+  }
+  for (let it = 0; it < 8; it++) for (const { A, B, pts } of list) for (const p of pts) {
+    const grip = winter && A === ground && B.kind !== 'block' ? 0.07 : 0.6; // зимой земля скользкая, но постройки не едут
+    let vx = B.vx - B.w * p.by - A.vx + A.w * p.ay, vy = B.vy + B.w * p.bx - A.vy - A.w * p.ax;
+    const jt = Math.max(-grip * p.jn, Math.min(grip * p.jn, p.jt + (vx * p.ny - vy * p.nx) * p.mt));
+    const dt = jt - p.jt; p.jt = jt;
+    push(A, B, p, -dt * p.ny, dt * p.nx);
+    vx = B.vx - B.w * p.by - A.vx + A.w * p.ay; vy = B.vy + B.w * p.bx - A.vy - A.w * p.ax;
+    const jn = Math.max(0, p.jn + (p.bias - vx * p.nx - vy * p.ny) * p.mn);
+    const dn = jn - p.jn; p.jn = jn;
+    push(A, B, p, dn * p.nx, dn * p.ny);
+  }
+  contacts = next;
+
+  for (const b of bodies) {
+    if (b.sleep) continue;
+    b.x += b.vx * h; b.y += b.vy * h; b.a += b.w * h;
+    const r = b.box ? Math.min(b.hw, b.hh) : b.r;
+    if (b.x < viewL + r) { b.x = viewL + r; b.vx = Math.abs(b.vx) * 0.6; }
+    if (b.x > viewR - r) { b.x = viewR - r; b.vx = -Math.abs(b.vx) * 0.6; }
+    if (Math.hypot(b.vx, b.vy) < 12 && Math.abs(b.w) < 0.25) {
+      b.still += h;
+      if (b.still > 0.5) { b.sleep = true; b.vx = b.vy = b.w = 0; }
+    } else b.still = 0;
+  }
+}
+
+function push(A, B, p, jx, jy) {
+  if (!A.sleep) { A.vx -= jx * A.im; A.vy -= jy * A.im; A.w -= (p.ax * jy - p.ay * jx) * A.ii; }
+  if (!B.sleep) { B.vx += jx * B.im; B.vy += jy * B.im; B.w += (p.bx * jy - p.by * jx) * B.ii; }
+}
+
+// ---------- Уровни ----------
+const rnd = (a, b) => a + Math.random() * (b - a);
+const rint = (a, b) => Math.floor(rnd(a, b + 1));
+const pick = list => list[rint(0, list.length - 1)];
+function shuffle(list) {
+  for (let i = list.length - 1; i > 0; i--) { const k = rint(0, i); [list[i], list[k]] = [list[k], list[i]]; }
+  return list;
+}
+
+// Каждая новая игра - свой порядок новинок: со 2-го уровня добавляется по одной.
+const NOVELTIES = ['coco', 'apple', 'peas', 'melon', 'banana', 'helmet', 'stink', 'crate', 'wind', 'birds', 'fat', 'flyer'];
+function newRun() {
+  const start = pick(['coco', 'apple', 'peas']);
+  let order;
+  do order = shuffle(NOVELTIES.filter(n => n !== start));
+  while (order.slice(0, 2).some(n => n === 'crate' || n === 'wind') || !FRUITS[order[0]] ||
+         order.indexOf('flyer') < 2 || order.indexOf('fat') < 4 || order.indexOf('fat') < order.indexOf('birds')); // трудное не на первых уровнях
+  return { start, order, winter: rint(5, 7) };
+}
+function isOpen(name, lvl) {
+  return name === 'lemon' || name === 'plain' || name === run.start || run.order.indexOf(name) >= 0 && run.order.indexOf(name) <= lvl - 2;
+}
+function freshOn(lvl) { return run.order[lvl - 2]; }
+
+// Чем выше уровень, тем крепче материалы
+function material(lvl) {
+  const r = Math.random(), stone = Math.min(0.3, 0.04 * (lvl - 1)), brick = Math.min(0.3, 0.08 * (lvl - 1));
+  return r < stone ? 'stone' : r < stone + brick ? 'brick' : r < stone + brick + 0.2 ? 'glass' : 'wood';
+}
+
+// Каждая постройка собирается от земли вверх: блок ставится ровно на опору.
+// b(x, низ, ширина, высота, материал), p(x, низ) - место для жука.
+const BUILDINGS = {
+  // Домик: две стены, перекрытие, чердак
+  house: { min: 1, make(lvl, b, p) {
+    const w = rint(95, 125), h = rint(60, 85), m = material(lvl);
+    b(-w / 2 + 10, 0, 20, h, m); b(w / 2 - 10, 0, 20, h, m);
+    b(0, h, w + 20, 18, 'wood');
+    p(0, 0);
+    if (Math.random() < 0.5) b(0, h + 18, 46, 34, material(lvl));
+    else p(0, h + 18);
+    return w + 20;
+  } },
+  // Башня в два-три этажа
+  tower: { min: 1, make(lvl, b, p) {
+    const floors = lvl < 3 ? 2 : rint(2, 3), w = rint(84, 100);
+    let y = 0;
+    for (let i = 0; i < floors; i++) {
+      const h = rint(54, 70), m = material(lvl);
+      b(-w / 2 + 10, y, 20, h, m); b(w / 2 - 10, y, 20, h, m);
+      b(0, y + h, w + 8, 16, i ? 'wood' : pick(['wood', 'stone']));
+      p(0, y);
+      y += h + 16;
+    }
+    p(0, y);
+    return w + 8;
+  } },
+  // Мост на трёх опорах
+  bridge: { min: 2, make(lvl, b, p) {
+    const span = rint(95, 120), h = rint(65, 100), m = material(lvl);
+    for (const x of [-span, 0, span]) b(x, 0, 24, h, m);
+    for (const x of [-span / 2, span / 2]) b(x, h, span - 2, 18, pick(['wood', 'stone']));
+    p(-span / 2, 0); p(span / 2, 0); p(-span / 2, h + 18); p(span / 2, h + 18);
+    return span * 2 + 24;
+  } },
+  // Пирамида из ящиков
+  pyramid: { min: 1, make(lvl, b, p) {
+    const s = rint(40, 48), rows = lvl < 4 ? 2 : 3;
+    for (let r = 0; r < rows; r++) for (let i = 0; i < rows - r; i++)
+      b((i - (rows - r - 1) / 2) * (s + 2), r * s, s, s, material(lvl));
+    p(0, rows * s);
+    return rows * (s + 2);
+  } },
+  // Крепость: толстые стены, внутри комната, наверху зубцы
+  fort: { min: 4, make(lvl, b, p) {
+    const w = rint(150, 180), h = rint(80, 100), m = pick(['stone', 'brick']);
+    b(-w / 2, 0, 32, h, m); b(w / 2, 0, 32, h, m);
+    b(0, 0, 18, h, 'wood');
+    b(0, h, w + 32, 20, 'wood');
+    for (const x of [-w / 2, 0, w / 2]) b(x, h + 20, 28, 28, pick([m, 'wood']));
+    p(-w / 4, 0); p(w / 4, 0); p(-w / 4, h + 20); p(w / 4, h + 20);
+    return w + 32;
+  } },
+  // Теплица: высокая и хрупкая
+  greenhouse: { min: 1, make(lvl, b, p) {
+    const w = rint(120, 150), h = rint(80, 105);
+    b(-w / 2 + 8, 0, 16, h, 'glass'); b(w / 2 - 8, 0, 16, h, 'glass');
+    b(0, h, w, 14, 'glass');
+    p(-26, 0); p(26, 0);
+    b(0, h + 14, 40, 26, 'wood');
+    return w;
+  } },
+  // Высотка: хлипкий низ, тяжёлый верх - заваливается на соседей
+  highrise: { min: 2, make(lvl, b, p) {
+    const floors = lvl < 5 ? 3 : 4, w = rint(72, 80);
+    let y = 0;
+    for (let i = 0; i < floors; i++) {
+      const h = rint(74, 88), m = i ? pick(['wood', 'wood', 'brick']) : pick(['wood', 'glass']);
+      b(-w / 2 + 8, y, 16, h, m); b(w / 2 - 8, y, 16, h, m);
+      b(0, y + h, w + 6, 14, 'wood');
+      p(0, y);
+      y += h + 14;
+    }
+    b(0, y, 50, 36, pick(['stone', 'brick']));
+    return w + 6;
+  } },
+  // Кирпичная стена, жук прячется за ней
+  brickwall: { min: 2, make(lvl, b, p) {
+    const rows = rint(5, 7), bw = 34, bh = 18;
+    for (let r = 0; r < rows; r++) {
+      if (r % 2) { b(-26 - bw * 0.75, r * bh, bw / 2, bh, 'brick'); b(-26, r * bh, bw, bh, 'brick'); b(-26 + bw * 0.75, r * bh, bw / 2, bh, 'brick'); }
+      else { b(-26 - bw / 2, r * bh, bw, bh, 'brick'); b(-26 + bw / 2, r * bh, bw, bh, 'brick'); }
+    }
+    p(34, 0); p(-26, rows * bh);
+    return 120;
+  } },
+  // Качели: доска на опоре, по краям камни
+  seesaw: { min: 2, make(lvl, b, p) {
+    const half = rint(80, 95), m = pick(['stone', 'brick']);
+    b(0, 0, 30, 52, pick(['wood', 'brick']));
+    b(0, 52, half * 2, 12, 'wood');
+    b(-half + 17, 64, 32, 32, m); b(half - 17, 64, 32, 32, m);
+    p(0, 64); p(-half + 34, 0); p(half - 34, 0);
+    return half * 2;
+  } },
+  // Арка: тяжёлый камень на хрупкой перемычке прямо над жуком
+  arch: { min: 1, make(lvl, b, p) {
+    const w = rint(100, 125), h = rint(95, 125), m = lvl < 3 ? 'wood' : pick(['wood', 'brick', 'stone']);
+    b(-w / 2 + 12, 0, 24, h, m); b(w / 2 - 12, 0, 24, h, m);
+    b(0, h, w + 14, 14, 'glass');
+    b(0, h + 14, 54, 46, 'stone');
+    p(0, 0);
+    if (lvl > 3) p(0, h + 60);
+    return w + 14;
+  } }
+};
+
+const BUG_R = 20, FIELD_L = 560, FIELD_R = 1240;
+
+function planLevel(lvl) {
+  const bugCount = Math.min(8, 2 + Math.floor(lvl / 2));
+  const wanted = Math.min(4, 1 + Math.ceil(lvl / 3) + rint(0, 1));
+  const names = Object.keys(BUILDINGS).filter(n => BUILDINGS[n].min <= lvl);
+  const parts = [];
+  let used = 0, last = '';
+  for (let i = 0; i < wanted; i++) {
+    const name = pick(names.filter(n => n !== last)), blocks = [], spots = [];
+    const width = BUILDINGS[name].make(lvl,
+      (x, y, w, h, type) => blocks.push({ x, y: GROUND_Y - y - h / 2, w, h, type }),
+      (x, y) => spots.push({ x, y: GROUND_Y - y - BUG_R }));
+    if (used + width + 50 > FIELD_R - FIELD_L) continue;
+    used += width + 50; last = name;
+    parts.push({ width, blocks, spots });
+  }
+  // Свободное место случайно делим между промежутками
+  const cuts = parts.map(() => Math.random()).sort((a, b) => a - b);
+  const free = FIELD_R - FIELD_L - used, plan = { blocks: [], bugs: [] };
+  const spots = [], gaps = [];
+  let x = FIELD_L;
+  parts.forEach((part, i) => {
+    const c = x + cuts[i] * free + 25 + part.width / 2;
+    const left = i ? gaps.pop() : FIELD_L - 60;
+    if (c - part.width / 2 - left > 70) spots.push({ x: (left + c - part.width / 2) / 2, y: GROUND_Y - BUG_R, low: true });
+    gaps.push(c + part.width / 2);
+    part.blocks.forEach(b => plan.blocks.push({ ...b, x: b.x + c }));
+    // Один жук в каждой постройке обязательно
+    const own = shuffle(part.spots.map(s => ({ x: s.x + c, y: s.y })));
+    if (plan.bugs.length < bugCount) plan.bugs.push(own.pop());
+    spots.push(...own);
+    x += part.width + 50;
+  });
+  shuffle(spots).sort((a, b) => (a.low ? 1 : 0) - (b.low ? 1 : 0));
+  while (plan.bugs.length < bugCount && spots.length) plan.bugs.push(spots.shift());
+
+  // Кто из жуков кто. Новинка уровня есть на нём обязательно, поэтому она первая в списке.
+  const fresh = freshOn(lvl), kinds = [];
+  if (isOpen('helmet', lvl)) for (let i = rint(fresh === 'helmet' ? 1 : 0, Math.min(3, Math.ceil(lvl / 3))); i > 0; i--) kinds.push('helmet');
+  if (isOpen('flyer', lvl) && (fresh === 'flyer' || Math.random() < 0.5)) kinds.unshift('flyer');
+  plan.bugs.forEach(b => { b.type = 'plain'; });
+  // Вонючка сидит там, где дым точно кого-то достанет
+  const gap = b => Math.min(...plan.bugs.filter(o => o !== b).map(o => inCloud(b, o.x, o.y, 0.8) ? Math.hypot(o.x - b.x, o.y - b.y) : Infinity));
+  if (isOpen('stink', lvl) && plan.bugs.length > 1 && (fresh === 'stink' || Math.random() < 0.55)) {
+    const good = plan.bugs.filter(b => gap(b) < Infinity);
+    if (good.length) pick(good).type = 'stink'; else plan.bad = fresh === 'stink';
+  }
+  const order = shuffle(plan.bugs.filter(b => b.type === 'plain'));
+  kinds.sort((a, b) => (b === fresh) - (a === fresh));
+  kinds.slice(0, Math.ceil(plan.bugs.length * 0.7)).forEach((type, i) => { if (order[i]) order[i].type = type; });
+
+  // Часть небольших блоков заменяем взрывными ящиками
+  const small = plan.blocks.filter(b => Math.min(b.w, b.h) >= 24 && Math.max(b.w, b.h) <= 50 && Math.max(b.w, b.h) / Math.min(b.w, b.h) < 1.7);
+  if (isOpen('crate', lvl) && small.length && (fresh === 'crate' || Math.random() < 0.6)) {
+    // Лучше тот, на котором ничего не стоит: видно динамит
+    const free = small.filter(b => !plan.blocks.some(o => Math.abs(o.x - b.x) < (o.w + b.w) / 2 - 2 && Math.abs(o.y + o.h / 2 - b.y + b.h / 2) < 4));
+    pick(free.length ? free : small).type = 'crate';
+    if (lvl > 7 && Math.random() < 0.4) pick(free.length ? free : small).type = 'crate';
+  }
+  // Ветер: плюс - вправо, минус - влево
+  plan.wind = isOpen('wind', lvl) && (fresh === 'wind' || Math.random() < 0.35) ? pick([-1, 1]) * pick([160, 260, 360]) : 0;
+  plan.birds = [];
+  if (isOpen('fat', lvl) && (fresh === 'fat' || Math.random() < 0.2)) plan.birds.push({ fat: true }); // толстая - редкость
+  if (isOpen('birds', lvl) && (fresh === 'birds' || Math.random() < 0.6)) plan.birds.push({ fat: false });
+  plan.winter = isWinter(lvl);
+  plan.icicles = plan.winter ? planIcicles(plan) : [];
+  if (plan.winter && !plan.icicles.length) plan.bad = true;
+  const effort = plan.bugs.reduce((sum, b) => sum + (b.type === 'helmet' ? 1.1 : b.type === 'flyer' ? 0.95 : 0.6), 0);
+  // Запас фруктов с уровнями тает: с 9-го промахиваться почти нельзя
+  plan.fruits = lvl === 1 ? 3 : Math.max(4, Math.ceil(effort * Math.max(0.74, 1 - 0.035 * (lvl - 2))) + (lvl < 9 ? 1 : 0));
+  return plan;
+}
+
+function buildLevel(plan) {
+  nextId = 1;
+  contacts = new Map();
+  spawns = [];
+  clouds = [];
+  booms = [];
+  openSky(plan.birds || []);
+  bodies = [
+    ...plan.blocks.map(b => makeBox(b.x, b.y, b.w, b.h, b.type)),
+    ...plan.bugs.map(p => {
+      const kind = BUGS[p.type], b = makeCircle('bug', p.x, p.y + BUG_R - kind.r, kind.r, kind.m);
+      return Object.assign(b, { type: p.type, armor: p.type === 'helmet', guard: 0, poison: 0, flights: 0 });
+    })
+  ];
+  hangIcicles(plan);
+}
+
+// Проверка: будим всё и смотрим полторы секунды, не поехала ли постройка сама
+function isStable(plan) {
+  buildLevel(plan);
+  const start = bodies.map(b => [b.x, b.y]);
+  bodies.forEach(wake);
+  damageOn = false;
+  for (let i = 0; i < 90 * SUBSTEPS; i++) physicsStep(STEP / SUBSTEPS);
+  damageOn = true;
+  return bodies.every((b, i) => Math.hypot(b.x - start[i][0], b.y - start[i][1]) < 5);
+}
+
+function generateLevel(lvl) {
+  let plan;
+  for (let i = 0; i < 14; i++) {
+    plan = planLevel(lvl);
+    const fresh = freshOn(lvl); // обещанный взрывной ящик должен быть на месте
+    if (fresh === 'crate' && i < 13 && !plan.blocks.some(b => b.type === 'crate')) continue;
+    if (plan.bad && i < 13) continue;
+    if (isStable(plan)) break;
+  }
+  return plan;
+}
+
+// ---------- Мир: небо, холмы, земля ----------
+// Время суток меняется от уровня к уровню.
+const THEMES = [
+  { name: 'утро',  sky: ['#8EC5E8', '#FCE8D0'], sun: ['#FFF3C4', 250, 300, 42], hills: ['#B7CFC9', '#93BBA0', '#6FA37C'], grass: '#7CB668', edge: '#4E8A47', soil: '#8A6546', cloud: 0.75 },
+  { name: 'день',  sky: ['#58AEE6', '#DDF3FB'], sun: ['#FFE98A', 1060, 120, 46], hills: ['#A9CFDB', '#86BF8C', '#5FA663'], grass: '#6DBB56', edge: '#3F8A3A', soil: '#8A6040', cloud: 0.85 },
+  { name: 'закат', sky: ['#6A6FB5', '#FFC18A'], sun: ['#FF9A5A', 980, 430, 60], hills: ['#C793A0', '#A0788F', '#6E6A78'], grass: '#8C9A52', edge: '#5F6E35', soil: '#6E4A3A', cloud: 0.5 },
+  { name: 'ночь',  sky: ['#2C3F78', '#9DB4DE'], sun: ['#F6F1D8', 300, 130, 36], hills: ['#7F97C6', '#6380AC', '#48698A'], grass: '#4E8270', edge: '#2F5F52', soil: '#4A4152', cloud: 0.25 }
+];
+const MENU_THEME = { name: 'меню', sky: ['#1E86DC', '#A8E6FA'], sun: ['#FFE25A', 640, 210, 1], hills: ['#7FC7C9', '#5FB96A', '#3E9C46'], grass: '#5CC244', edge: '#2F8A2C', soil: '#8A5A34', cloud: 0 };
+const WINTER_THEME = { name: 'зима', sky: ['#7DB4DC', '#EAF4FA'], sun: ['#FFF8DC', 1060, 130, 40], hills: ['#C3D9E8', '#D9E8F2', '#EDF5FA'], grass: '#FFFFFF', edge: '#A9D3EA', soil: '#7C8FA3', cloud: 0.8 };
+function theme() { return mode === 'menu' ? MENU_THEME : winter ? WINTER_THEME : THEMES[(level - 1) % THEMES.length]; }
+
+// Постоянная «случайность»: один и тот же блок всегда с одним рисунком
+function noise(n) { const s = Math.sin(n * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); }
+
+let backdrop = null, backdropKey = '';
+// Фон рисуем один раз на отдельный холст, потом просто показываем
+function getBackdrop() {
+  const key = [W, H, dpr, theme().name].join();
+  if (key === backdropKey) return backdrop;
+  backdropKey = key;
+  backdrop = document.createElement('canvas');
+  backdrop.width = canvas.width;
+  backdrop.height = canvas.height;
+  const c = backdrop.getContext('2d'), t = theme();
+  c.scale(dpr, dpr);
+  const sky = c.createLinearGradient(0, 0, 0, offY + GROUND_Y * scale);
+  sky.addColorStop(0, t.sky[0]);
+  sky.addColorStop(1, t.sky[1]);
+  c.fillStyle = sky;
+  c.fillRect(0, 0, W, H);
+  c.translate(offX, offY);
+  c.scale(scale, scale);
+  const L = viewL - 20, R = viewR + 20, dot = (x, y, r) => { c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill(); };
+
+  if (t.name === 'ночь') for (let i = 0; i < 70; i++) {
+    c.fillStyle = `rgba(255, 255, 255, ${0.3 + noise(i) * 0.6})`;
+    dot(L + noise(i + 100) * (R - L), noise(i + 200) * 330, 1 + noise(i + 300) * 1.5);
+  }
+  const [color, sx, sy, sr] = t.sun, glow = c.createRadialGradient(sx, sy, sr * 0.5, sx, sy, sr * 4);
+  glow.addColorStop(0, color + 'AA');
+  glow.addColorStop(1, color + '00');
+  c.fillStyle = glow;
+  dot(sx, sy, sr * 4);
+  c.fillStyle = color;
+  dot(sx, sy, sr);
+  if (t.name === 'ночь') {
+    c.fillStyle = 'rgba(160, 160, 170, 0.35)';
+    dot(sx - 10, sy - 8, 7); dot(sx + 12, sy + 8, 5); dot(sx - 4, sy + 16, 4);
+  }
+
+  t.hills.forEach((hill, i) => {
+    const base = GROUND_Y - 190 + i * 62, amp = 46 - i * 8;
+    const top = x => base + Math.sin(x / (210 - i * 35) + i * 2.1) * amp + Math.sin(x / 83 + i) * 10;
+    c.fillStyle = hill;
+    c.beginPath();
+    c.moveTo(L, GROUND_Y);
+    for (let x = L; x <= R; x += 10) c.lineTo(x, top(x));
+    c.lineTo(R, GROUND_Y);
+    c.fill();
+    if (i === 0) return;
+    for (let k = 0; k < 16; k++) { // деревья на холмах
+      const x = L + (k + noise(k + i * 40)) * (R - L) / 16, y = top(x) + 4, h = (16 + noise(k + i * 70) * 14) * (0.7 + i * 0.35);
+      c.fillStyle = 'rgba(30, 40, 50, 0.22)';
+      if (k % 3) { c.fillRect(x - 2, y - h * 0.5, 4, h * 0.5); dot(x, y - h * 0.8, h * 0.45); }
+      else { c.beginPath(); c.moveTo(x - h * 0.35, y); c.lineTo(x, y - h * 1.4); c.lineTo(x + h * 0.35, y); c.fill(); }
+    }
+  });
+
+  const bottom = (H - offY) / scale + 10;
+  c.fillStyle = t.soil;
+  c.fillRect(L, GROUND_Y, R - L, bottom - GROUND_Y);
+  c.fillStyle = 'rgba(0, 0, 0, 0.14)';
+  for (let i = 0; i < 90; i++) {
+    const y = GROUND_Y + 24 + noise(i + 500) * (bottom - GROUND_Y);
+    c.beginPath();
+    c.ellipse(L + noise(i + 400) * (R - L), y, 3 + noise(i) * 7, 2 + noise(i + 9) * 3, 0, 0, Math.PI * 2);
+    c.fill();
+  }
+  c.fillStyle = t.grass;
+  c.beginPath();
+  c.moveTo(L, GROUND_Y);
+  c.lineTo(R, GROUND_Y);
+  for (let x = R; x >= L; x -= 12) c.lineTo(x, GROUND_Y + 14 + noise(Math.round(x)) * 8);
+  c.fill();
+  c.fillStyle = t.edge;
+  c.fillRect(L, GROUND_Y, R - L, 4);
+  c.strokeStyle = t.edge;
+  c.lineWidth = 2;
+  if (t.name === 'зима') { // блеск льда
+    c.fillStyle = 'rgba(150, 208, 236, 0.55)';
+    for (let i = 0; i < 26; i++) c.fillRect(L + noise(i + 600) * (R - L), GROUND_Y + 5 + noise(i + 650) * 7, 24 + noise(i + 700) * 60, 2);
+  } else for (let i = 0; i < 80; i++) { // травинки
+    const x = L + noise(i + 600) * (R - L), h = 5 + noise(i + 700) * 8;
+    c.beginPath();
+    c.moveTo(x, GROUND_Y + 1);
+    c.quadraticCurveTo(x, GROUND_Y - h * 0.6, x + (noise(i) - 0.5) * 8, GROUND_Y - h);
+    c.stroke();
+  }
+  if (t.name !== 'зима') for (let i = 0; i < 14; i++) { // цветы
+    const x = L + noise(i + 800) * (R - L), y = GROUND_Y + 9;
+    c.fillStyle = ['#FFFFFF', '#FFD6E8', '#FFE9A8'][i % 3];
+    for (let k = 0; k < 5; k++) dot(x + Math.cos(k * 1.257) * 3, y + Math.sin(k * 1.257) * 3, 2);
+    c.fillStyle = '#F2A541';
+    dot(x, y, 1.8);
+  }
+  return backdrop;
+}
+
+// ---------- Эффекты ----------
+let gameTime = 0, shake = 0, popups = [];
+const calmMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+function shakeScreen(power) { if (!calmMotion) shake = Math.min(9, Math.max(shake, power)); }
+
+// Удар: тело сжимается, от сильного летит пыль
+function impactEffect(b, speed, p) {
+  if (b.kind === 'ground' || speed < 140) return;
+  b.squash = Math.max(b.squash || 0, Math.min(0.32, speed / 3500));
+  if (b.kind !== 'block') b.dazed = 0.35;
+  if (speed > 320 && particles.length < 200) for (let i = 0; i < 4; i++) particles.push({
+    x: p.x, y: p.y, vx: (Math.random() - 0.5) * 4, vy: -Math.random() * 1.5, life: 24, max: 24, size: 5 + Math.random() * 5, dust: true
+  });
+}
+
+function chunks(b, colors, count, force) {
+  const w = b.box ? b.hw : b.r, h = b.box ? b.hh : b.r, c = Math.cos(b.a), s = Math.sin(b.a);
+  for (let i = 0; i < count; i++) {
+    const px = (Math.random() * 2 - 1) * w, py = (Math.random() * 2 - 1) * h, r = 4 + Math.random() * 7;
+    const points = [0, 1, 2, 3].map(k => {
+      const a = k * Math.PI / 2 + Math.random() * 0.9, q = r * (0.6 + Math.random() * 0.6);
+      return [Math.cos(a) * q, Math.sin(a) * q];
+    });
+    particles.push({ x: b.x + c * px - s * py, y: b.y + s * px + c * py, vx: b.vx / 90 + (Math.random() - 0.5) * force,
+                     vy: b.vy / 90 - Math.random() * force * 0.8, life: 45 + Math.random() * 25, color: pick(colors),
+                     points, a: 0, spin: (Math.random() - 0.5) * 0.4 });
+  }
+}
+
+function updateEffects() {
+  gameTime += STEP;
+  shake = shake < 0.3 ? 0 : shake * 0.88;
+  for (const b of bodies) {
+    if (b.squash) b.squash = b.squash < 0.01 ? 0 : b.squash * 0.86;
+    if (b.dazed > 0) b.dazed -= STEP;
+  }
+  for (const p of popups) { p.y -= 0.9; p.life--; }
+  popups = popups.filter(p => p.life > 0);
+  for (const c of booms) c.t += STEP;
+  booms = booms.filter(c => c.t < BOOM_TIME);
+  for (const p of particles) if (p.points) {
+    p.a += p.spin;
+    if (p.y > GROUND_Y - 4 && p.vy > 0) { p.y = GROUND_Y - 4; p.vy *= -0.35; p.vx *= 0.6; p.spin *= 0.5; }
+  }
+}
+
+// ---------- Фрукты ----------
+// r - размер, m - вес, keep - сколько скорости остаётся, когда пробил блок, tap - есть действие по касанию.
+// draw рисует фрукт вокруг точки (0, 0), лицом вправо.
+function shape(color, points) { // плавный контур по точкам [управляющая x, y, конец x, y]
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(points[0][0], points[0][1]);
+  for (const p of points.slice(1)) p.length > 4 ? ctx.bezierCurveTo(...p) : p.length > 2 ? ctx.quadraticCurveTo(...p) : ctx.lineTo(...p);
+  ctx.closePath();
+  ctx.fill();
+}
+function oval(x, y, rx, ry, color, turn = 0) {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.ellipse(x, y, rx, ry, turn, 0, Math.PI * 2);
+  ctx.fill();
+}
+// Объём: свет слева сверху, к краю темнее
+function round(x, y, r, light, base, dark) {
+  const g = ctx.createRadialGradient(x - r * 0.35, y - r * 0.45, r * 0.1, x, y, r * 1.1);
+  g.addColorStop(0, light); g.addColorStop(0.5, base); g.addColorStop(1, dark);
+  return g;
+}
+function outline(color, width = 1.6) { ctx.strokeStyle = color; ctx.lineWidth = width; ctx.stroke(); }
+function leaf(x, y, turn, size = 1) {
+  ctx.save();
+  ctx.translate(x, y); ctx.rotate(turn); ctx.scale(size, size);
+  shape('#5DA130', [[0, 0], [5, -9, 16, -5], [12, 5, 0, 0]]);
+  ctx.strokeStyle = '#3B7420'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(7, -3, 13, -4); ctx.stroke();
+  ctx.restore();
+}
+
+let eyesShut = false, mood = 'smile'; // smile, fly, ouch, strain
+function eye(x, y, r) {
+  if (eyesShut) {
+    ctx.strokeStyle = '#1E1E2E';
+    ctx.lineWidth = Math.max(1.4, r * 0.4);
+    ctx.beginPath();
+    ctx.arc(x, y - r * 0.3, r * 0.75, 0.25, Math.PI - 0.25);
+    ctx.stroke();
+    return;
+  }
+  circle(x, y, r, '#FFF');
+  circle(x + r * 0.3, y, r * 0.55, '#1E1E2E');
+  circle(x + r * 0.45, y - r * 0.25, r * 0.2, '#FFF');
+}
+function mouth(x, y, w) {
+  const dark = '#4A1620';
+  if (mood === 'fly') { // кричит от восторга
+    shape(dark, [[x - w, y - w * 0.35], [x, y - w * 0.1, x + w, y - w * 0.35], [x + w * 0.9, y + w * 1.25, x, y + w * 1.2], [x - w * 0.9, y + w * 1.25, x - w, y - w * 0.35]]);
+    oval(x + w * 0.1, y + w * 0.72, w * 0.5, w * 0.32, '#F0727A');
+    return;
+  }
+  if (mood === 'ouch') { oval(x, y + w * 0.3, w * 0.42, w * 0.55, dark); return; }
+  if (mood === 'strain') { // стиснул зубы
+    ctx.fillStyle = '#FFF';
+    ctx.fillRect(x - w * 0.9, y - w * 0.25, w * 1.8, w * 0.8);
+    ctx.strokeStyle = dark; ctx.lineWidth = 1.2;
+    ctx.strokeRect(x - w * 0.9, y - w * 0.25, w * 1.8, w * 0.8);
+    for (const k of [-0.3, 0.3]) line(x + w * k, y - w * 0.25, x + w * k, y + w * 0.55);
+    return;
+  }
+  ctx.strokeStyle = dark; ctx.lineWidth = Math.max(1.3, w * 0.3); ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(x - w, y - w * 0.15); ctx.quadraticCurveTo(x, y + w * 0.95, x + w, y - w * 0.15); ctx.stroke();
+  ctx.lineCap = 'butt';
+}
+
+const FRUITS = {
+  lemon: { name: 'Lemon', about: 'flies straight and true', r: 16, m: 4.8, keep: 0.6, trail: '250, 214, 60', juice: ['#FFE45C', '#F2C21D', '#FFF6B0'],
+    draw() {
+      leaf(-17, -8, -2.2, 0.9);
+      shape(round(0, 0, 21, '#FFF59A', '#FCD93A', '#E0A613'), [[24, 1], [19, -2, 18, -5, 14, -9], [6, -18, -9, -17, -15, -8], [-17, -5, -20, -5, -23, -2], [-24, 2, -19, 5, -16, 8], [-9, 17, 7, 17, 14, 9], [17, 5, 20, 5, 24, 1]]);
+      outline('#B97F0C');
+      for (const [x, y] of [[-12, -3], [-9, 6], [-13, 3], [-4, 11], [-6, -11]]) circle(x, y, 0.9, 'rgba(160, 105, 0, 0.45)');
+      oval(-6, -9, 5, 2.2, 'rgba(255, 255, 255, 0.55)', -0.4);
+      eye(1, -4, 4.4); eye(11, -4, 4);
+      mouth(7, 5, 4.2);
+    } },
+  coco: { name: 'Coco', about: 'heavy, smashes walls', r: 18, m: 7.5, keep: 0.78, trail: '112, 72, 42', juice: ['#7A4B2A', '#F7F1E4', '#54311A'],
+    draw() { // лохматый, без мордочки: одни глаза
+  ctx.strokeStyle = '#5B351B'; ctx.lineWidth = 1.8; ctx.lineCap = 'round';
+  for (let i = 0; i < 30; i++) { const a = i * 6.283 / 30, r = 18 + noise(i) * 4; line(Math.cos(a) * 15, Math.sin(a) * 15, Math.cos(a + 0.12) * r, Math.sin(a + 0.12) * r); }
+  circle(0, 0, 18, round(0, 0, 18, '#C48A58', '#8F5A32', '#5A341A'));
+  ctx.strokeStyle = 'rgba(50, 26, 10, 0.42)'; ctx.lineWidth = 1.1;
+  for (let i = 0; i < 26; i++) { const a = noise(i + 50) * 6.28, r = 3 + noise(i + 80) * 12, x = Math.cos(a) * r, y = Math.sin(a) * r; line(x, y, x + 1.5, y + 4.5); }
+  for (const [x, t] of [[-3, -6], [0, 1], [3, 7]]) { ctx.strokeStyle = '#4A2A13'; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(x, -16); ctx.quadraticCurveTo(x + t * 0.3, -23, x + t, -25); ctx.stroke(); }
+  ctx.lineCap = 'butt';
+  eye(-1, -1, 5.6); eye(10, -1, 5.1);
+    } },
+  apple: { name: 'Apple', about: 'tap to dash', tap: true, r: 16, m: 4.5, keep: 0.55, trail: '220, 50, 45', juice: ['#E5392E', '#FFF3D6', '#B21F1F'],
+    draw(b) {
+      ctx.strokeStyle = '#6B4020'; ctx.lineWidth = 2.6; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(0, -10); ctx.quadraticCurveTo(-1, -17, 3, -21); ctx.stroke(); ctx.lineCap = 'butt';
+      leaf(1, -15, b && b.glide > 0 ? 2.9 : -0.25, 0.95);
+      shape(round(0, 0, 19, '#FF8A70', '#E5392E', '#A81A1E'), [[0, -11], [6, -19, 20, -15, 18.5, 0], [17, 12, 8, 19, 0, 15.5], [-8, 19, -17, 12, -18.5, 0], [-20, -15, -6, -19, 0, -11]]);
+      outline('#85131A');
+      oval(-9, -7, 3, 5, 'rgba(255, 255, 255, 0.5)', 0.5);
+      eye(1, -3, 4.8); eye(11, -3, 4.3);
+      mouth(6.5, 6, 4.4);
+    } },
+  peas: { name: 'Peas', about: 'tap to split in three', tap: true, r: 16, m: 4.2, keep: 0.45, trail: '106, 173, 68', juice: ['#8CC63F', '#C5E86C', '#4F8A24'],
+    draw() {
+      shape('#4C8426', [[-25, -7], [-3, 27, 27, -5], [4, 10, -25, -7]]);
+      circle(-12, 1, 8.5, round(-12, 1, 8.5, '#D7F08A', '#A3D14B', '#6FA52A'));
+      circle(13, -1, 8.8, round(13, -1, 8.8, '#E6F7A3', '#B5DD5C', '#7DB233'));
+      circle(0.5, 3, 9.6, round(0.5, 3, 9.6, '#DDF392', '#ABD752', '#74AA2D'));
+      shape('#5E9E2F', [[-25, -7], [-14, 10, 1, 11], [17, 10, 27, -5], [15, 23, 0, 22], [-17, 20, -25, -7]]);
+      ctx.strokeStyle = '#3C6D1B'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(-25, -7); ctx.quadraticCurveTo(-17, 20, 0, 22); ctx.quadraticCurveTo(15, 23, 27, -5); ctx.stroke();
+      leaf(-23, -6, -2.6, 0.75);
+      eye(-13.5, -2, 2.6); eye(-8.5, -2, 2.4); mouth(-11, 3.4, 2);
+      eye(-2, -1, 3); eye(4, -1, 2.8); mouth(1.2, 5, 2.4);
+      eye(11.5, -4, 2.7); eye(17, -4, 2.4); mouth(14.4, 1.4, 2.1);
+    } },
+  pea: { name: 'Pea', r: 10, m: 2.2, keep: 0.45, trail: '106, 173, 68', juice: ['#8CC63F', '#C5E86C', '#4F8A24'],
+    draw() {
+      circle(0, 0, 10, round(0, 0, 10, '#E6F7A3', '#ABD752', '#6FA52A'));
+      leaf(-1, -9, -0.9, 0.5);
+      eye(0, -2, 3.2); eye(6.5, -2, 2.9);
+      mouth(3.4, 3.8, 2.6);
+    } },
+  melon: { name: 'Melon', about: 'tap to explode', tap: true, r: 19, m: 6.2, keep: 0.5, trail: '62, 142, 65', juice: ['#F0434F', '#FF7A80', '#2F7D3A', '#DFF3C0'],
+    draw(b) {
+      const puff = b && !b.used && b.age > 0 && !b.sleep && !calmMotion ? 1 + Math.sin(gameTime * 18) * 0.025 : 1;
+      ctx.scale(puff, puff);
+      ctx.save();
+      oval(0, 0, 21, 19, round(0, 0, 21, '#A9DE6E', '#6DBA45', '#3D8A34'));
+      ctx.clip();
+      ctx.strokeStyle = '#23662F'; ctx.lineWidth = 4.2; ctx.lineJoin = 'round';
+      for (const x of [-18, -9, 0, 9, 18]) { // волнистые полосы сходятся к полюсам
+        ctx.beginPath();
+        for (let i = 0; i <= 8; i++) {
+          const t = i / 8 * 2 - 1, px = x * Math.sqrt(Math.max(0, 1 - t * t * 0.85)) * 1.05 + (i % 2 ? 1.7 : -1.7), py = t * 20;
+          i ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+        }
+        ctx.stroke();
+      }
+      ctx.lineJoin = 'miter';
+      ctx.restore();
+      ctx.beginPath(); ctx.ellipse(0, 0, 21, 19, 0, 0, Math.PI * 2); outline('#1D5227', 1.7);
+      ctx.strokeStyle = '#4C8426'; ctx.lineWidth = 2.2; // хвостик
+      ctx.beginPath(); ctx.moveTo(-2, -18); ctx.bezierCurveTo(-3, -25, -12, -25, -9, -20); ctx.stroke();
+      oval(-10, -10, 5, 2.6, 'rgba(255, 255, 255, 0.45)', -0.6);
+      eye(2, -4, 5.2); eye(13, -4, 4.7);
+      mouth(8, 6, 5);
+    } },
+  banana: { name: 'Banana', about: 'bounces like crazy', r: 15, m: 4, keep: 0.5, trail: '255, 214, 64', juice: ['#FFD93B', '#FFF1B3', '#C99A1A'],
+    draw() {
+      shape(round(0, 0, 25, '#FFF08A', '#FFD52E', '#E2A514'), [[-26, -14], [-21, 19, 12, 26, 26, -11], [21, -16], [11, -4, -9, -5, -20, -18]]);
+      outline('#A8760F', 1.7);
+      ctx.strokeStyle = 'rgba(170, 115, 10, 0.5)'; ctx.lineWidth = 1.4; // грань
+      ctx.beginPath(); ctx.moveTo(-21, -10); ctx.bezierCurveTo(-13, 13, 10, 18, 22, -8); ctx.stroke();
+      shape('#6B4A1C', [[-26, -14], [-29, -20], [-24, -22], [-20, -18]]);
+      shape('#6B4A1C', [[26, -11], [27, -15, 21, -16]]);
+      eye(-4, -2, 4.3); eye(5.5, -2, 4);
+      mouth(1, 6, 3.8);
+    } }
+};
+const BLAST_R = 155, BANANA_HOPS = 4;
+
+// Очередь фруктов на уровень. Новый фрукт на своём первом уровне идёт первым.
+function makeQueue(lvl, count) {
+  const open = Object.keys(FRUITS).filter(k => k !== 'pea' && isOpen(k, lvl));
+  const queue = [];
+  while (queue.length < count) queue.push(pick(open.filter(k => k !== queue[queue.length - 1])));
+  if (FRUITS[freshOn(lvl)]) queue[0] = freshOn(lvl);
+  return queue;
+}
+
+function makeFruit(type, x, y, vx, vy) {
+  const b = makeCircle('fruit', x, y, FRUITS[type].r, FRUITS[type].m);
+  Object.assign(b, { type, vx, vy, trail: [], tilt: 0, age: 0, touched: false, used: !FRUITS[type].tap, hops: type === 'banana' ? BANANA_HOPS : 0, hopAt: 0 });
+  wake(b);
+  bodies.push(b);
+  return b;
+}
+
+// Фрукт, действие которого сейчас можно включить
+function readyFruit() {
+  return bodies.find(b => b.kind === 'fruit' && !b.used && b.age > 0.05 && b.age < 5 && !b.sleep &&
+                          (b.type === 'melon' || !b.touched));
+}
+
+// Взрывная волна: толкает и повреждает всё вокруг, вблизи сильнее
+function blastWave(b, radius, power, color) {
+  shakeIcicles(b.x, b.y, radius + 40);
+  for (const o of bodies) {
+    if (o === b) continue;
+    const dx = o.x - b.x, dy = o.y - b.y, d = Math.hypot(dx, dy) || 1;
+    const near = Math.max(0, d - (o.box ? Math.min(o.hw, o.hh) : o.r));
+    if (near >= radius) continue;
+    const k = 1 - near / radius, kick = Math.min(700, power / (1 + 1 / o.im)) * k;
+    wake(o);
+    o.vx += dx / d * kick;
+    o.vy += dy / d * kick - 120 * k;
+    hit(o, power * k, { kind: 'blast', vx: dx / d * 500 }, b);
+  }
+  particles.push({ x: b.x, y: b.y, vx: 0, vy: 0, life: 22, max: 22, ring: true, radius, color });
+}
+
+function useAbility(b) {
+  b.used = true;
+  if (b.type === 'apple') {
+    const v = Math.hypot(b.vx, b.vy) || 1, k = Math.min(2300, v + 1000) / v;
+    b.vx *= k; b.vy *= k;
+    b.glide = 0.35; // недолго летит почти по прямой
+    playDash();
+    burst(b, 10, 4, 0, 20, '#FF9C8A', 2);
+  } else if (b.type === 'peas') {
+    bodies.splice(bodies.indexOf(b), 1);
+    const v = Math.hypot(b.vx, b.vy), a = Math.atan2(b.vy, b.vx);
+    [-0.16, 0, 0.16].forEach((d, i) => {
+      const side = (i - 1) * 22; // сразу разводим, чтобы не толкались
+      makeFruit('pea', b.x - Math.sin(a) * side, Math.min(GROUND_Y - 11, b.y + Math.cos(a) * side),
+               Math.cos(a + d) * v, Math.sin(a + d) * v);
+    });
+    burst(b, 8, 6, 1, 25, '#6AAD44', 2);
+    playSplit();
+  } else if (b.type === 'melon') { // лопается: корки, мякоть и семечки
+    bodies.splice(bodies.indexOf(b), 1);
+    blastWave(b, BLAST_R, 2900, '#FF8A8F');
+    chunks(b, FRUITS.melon.juice, 20, 13);
+    for (let i = 0; i < 26; i++) {
+      const a = Math.random() * 6.28, v = 5 + Math.random() * 9;
+      particles.push({ x: b.x, y: b.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 2, life: 50, color: '#2B1712', points: [[-4, 0], [0, -2.4], [4, 0], [0, 2.4]], a, spin: 0.3 });
+    }
+    wakeAround(b);
+    shakeScreen(3);
+    playSplat();
+  }
+}
+
+// Бананчик после каждого сильного удара прыгает в случайную сторону, чаще вперёд
+function hopBanana(b) {
+  b.bounced = false;
+  if (!(b.hops > 0) || b.age < b.hopAt) return;
+  b.hops--;
+  b.hopAt = b.age + 0.12;
+  const v = Math.max(620, Math.min(1250, Math.hypot(b.vx, b.vy) * 1.5)), a = -rnd(0.35, 2.5);
+  b.vx = Math.cos(a) * v; b.vy = Math.sin(a) * v;
+  b.turn = (Math.random() < 0.5 ? -1 : 1) * rnd(8, 16);
+  burst(b, 5, 5, 1, 18, '#FFE36A', 1.5);
+  playBoing();
+}
+
+// ---------- Жуки ----------
+const BUGS = {
+  plain:  { name: 'Beetle', about: 'one good hit', r: 20, m: 2.5, shell: ['#FF8468', '#DE3B32', '#9C1D22'], edge: '#5E1217', skin: '#FFD9A8' },
+  helmet: { name: 'Viking', about: 'knock the helmet off', r: 22, m: 3.4, shell: ['#7C93C9', '#43598F', '#25345C'], edge: '#18223F', skin: '#E7C9A0' },
+  stink:  { name: 'Stinker', about: 'gasses nearby bugs', r: 23, m: 3, shell: ['#FF9CF2', '#E02FD0', '#8E0F95'], edge: '#4E0757', skin: '#E6FF8A' },
+  flyer:  { name: 'Flyer', about: 'moves after your shot', r: 19, m: 2.3, shell: ['#C9F57A', '#5DBB2E', '#27701E'], edge: '#174512', skin: '#FFE7B8' }
+};
+const CLOUD_X = 195, CLOUD_UP = 120, CLOUD_DOWN = 240, CLOUD_TIME = 4, POISON_TIME = 0.5, AGONY = 0.85;
+function inCloud(c, x, y, k = 1) { return Math.hypot((x - c.x) / CLOUD_X, (y - c.y) / (y > c.y ? CLOUD_DOWN : CLOUD_UP)) < k; } // дым тяжёлый: стекает вниз
+let clouds = [];
+
+// Дым проходит сквозь стены и действует только на жуков
+function updateClouds() {
+  for (const c of clouds) {
+    c.life -= STEP;
+    const grow = Math.min(1, (CLOUD_TIME - c.life) / 0.6);
+    for (const b of bodies) {
+      if (b.kind !== 'bug' || b.dead || b.dying || b.fly || c.done.has(b.id) || !inCloud(c, b.x, b.y, grow)) continue;
+      if (!b.poison) popups.push({ text: 'cough!', x: b.x, y: b.y - 30, life: 45 });
+      b.poison += STEP;
+      if (b.poison < POISON_TIME) continue;
+      c.done.add(b.id);
+      if (b.armor) { loseHelmet(b); b.poison = 0; }
+      else if (b.type === 'helmet') b.poison = 0;   // без шлема он крепкий: дым его не берёт
+      else b.dying = AGONY;                         // переворачивается лапками кверху и лопается
+    }
+  }
+  clouds = clouds.filter(c => c.life > 0);
+  for (const b of bodies) {
+    if (b.dying) { if ((b.dying -= STEP) <= 0) { b.dying = 0; b.dead = b.poisoned = true; } }
+    else if (b.poison && !clouds.length) b.poison = 0;
+  }
+}
+
+function drawCloud(c) {
+  const age = CLOUD_TIME - c.life, grow = Math.min(1, age / 0.6), fade = Math.min(1, c.life / 0.9), move = calmMotion ? 0 : gameTime;
+  ctx.globalAlpha = fade;
+  for (let i = 0; i < 34; i++) {
+    const a = i * 2.4 + c.seed + move * (i % 2 ? 0.16 : -0.12), d = Math.sqrt((i + 0.5) / 34) * 0.85 * grow, s = Math.sin(a);
+    const r = (46 + noise(i + 60) * 34) * (0.4 + grow * 0.6), x = c.x + Math.cos(a) * d * CLOUD_X, y = Math.min(GROUND_Y - 12 - noise(i) * 22, c.y + s * d * (s > 0 ? CLOUD_DOWN : CLOUD_UP));
+    puff(x, y, r, i % 3 ? 'gas1' : 'gas0', GAS[i % 3 ? 1 : 0]);
+  }
+  ctx.globalAlpha = 1;
+}
+
+// ---------- Опора ----------
+// Спящее тело, у которого выбили опору, нужно разбудить, иначе оно останется висеть в воздухе.
+function supportOf(b) {
+  const probe = { ...b, y: b.y + 2.5 };
+  let lo = Infinity, hi = -Infinity, key = Math.round(b.x) + ':' + Math.round(b.y);
+  for (const o of [ground, ...bodies]) {
+    if (o === b || o.fly || o.dead) continue;
+    if (o === ground ? probe.y + radiusOf(b) < GROUND_Y : Math.hypot(o.x - b.x, o.y - b.y) > radiusOf(o) + radiusOf(b) + 3) continue;
+    let A = o, B = probe;
+    if (!A.box && B.box) [A, B] = [B, A];
+    for (const p of A.box ? (B.box ? boxBox(A, B) : boxCircle(A, B)) : circleCircle(A, B)) {
+      if ((A === probe ? p.ny : -p.ny) < 0.5) continue; // держит только то, что снизу
+      lo = Math.min(lo, p.x); hi = Math.max(hi, p.x);
+      key += ',' + o.id;
+    }
+  }
+  return { ok: lo <= b.x + 3 && hi >= b.x - 3, key };
+}
+function wakeHanging() {
+  for (const b of bodies) {
+    if (!b.sleep || b.fly) continue;
+    const s = supportOf(b);
+    if (s.ok || b.firm === s.key) continue; // firm: уже будили здесь же, и оно устояло (зажато с боков)
+    b.firm = s.key;
+    wake(b);
+  }
+}
+
+// ---------- Птицы в небе ----------
+// Пролетают мимо от края до края на разной высоте. Попали - птица падает и ломает то, что под ней, потом улетает.
+const BIRDS = {
+  small: { r: 17, m: 7, keep: 0.6 },
+  fat: { r: 42, m: 34, keep: 0.88 }
+};
+let birds = [], sky = { small: false, fat: false, wait: 0, fatWait: 0 };
+function openSky(list) { // какие птицы бывают на уровне
+  birds = [];
+  sky = { small: list.some(q => !q.fat), fat: list.some(q => q.fat), wait: rnd(1, 5), fatWait: rnd(3, 9) };
+}
+function sendBird(fat) {
+  const dir = pick([-1, 1]), wild = !fat && Math.random() < 0.35, base = fat ? rnd(110, 230) : rnd(110, 420);
+  birds.push({ fat, wild, dir, x: dir > 0 ? viewL - 60 : viewR + 60, y: base, base, t: rnd(0, 3), speed: fat ? rnd(60, 85) : rnd(120, 210), turns: 0, whim: rnd(1, 2.5), dive: wild && Math.random() < 0.4 });
+}
+function moveBirds(h) {
+  const flying = birds.filter(q => !q.leave).length;
+  if (sky.small && (sky.wait -= h) <= 0 && flying < 2) { sendBird(false); sky.wait = rnd(4, 11); }
+  if (sky.fat && (sky.fatWait -= h) <= 0 && flying < 2) { sendBird(true); sky.fat = false; } // толстая - один раз за уровень
+  for (const q of birds) {
+    q.t += h;
+    if (q.leave) { q.x += q.dir * 170 * h; q.y -= (90 + q.t * 160) * h; continue; }
+    q.x += q.dir * q.speed * h;
+    if (q.wild && !q.low && q.x > viewL + 80 && q.x < viewR - 80 && (q.whim -= h) <= 0) { // хаотичная: вдруг разворот или другая высота
+      q.whim = rnd(0.7, 2);
+      if (q.turns < 2 && Math.random() < 0.35) { q.dir = -q.dir; q.turns++; } else q.base = rnd(85, 350);
+    }
+    if (q.dive) { // проход низко над жуками, потом снова вверх
+      const bugs = bodies.filter(b => b.kind === 'bug');
+      const near = bugs.some(b => Math.abs(b.x - q.x) < 160);
+      if (near && !q.low) { q.low = true; q.high = q.base; q.base = GROUND_Y - 70; }
+      else if (!near && q.low && bugs.every(b => (b.x - q.x) * q.dir < -160)) { q.low = false; q.dive = false; q.base = q.high; }
+    }
+    let goal = q.base; // высокую постройку облетает сверху
+    for (const b of bodies) if (b.kind === 'block' && Math.abs(b.x - q.x - q.dir * 70) < 110) goal = Math.min(goal, b.y - Math.max(b.hw, b.hh) - (q.fat ? 60 : 35));
+    q.y += (Math.max(55, goal) + Math.sin(q.t * 1.9) * (q.fat ? 10 : 18) - q.y) * Math.min(1, (q.wild ? 3.5 : 2) * h);
+    if (q.dir > 0 ? q.x > viewR + 80 : q.x < viewL - 80) q.down = true; // улетела
+    const f = bodies.find(b => b.kind === 'fruit' && !b.sleep && Math.hypot(b.x - q.x, b.y - q.y) < b.r + BIRDS[q.fat ? 'fat' : 'small'].r);
+    if (f) knockBird(q, f);
+  }
+  birds = birds.filter(q => !q.down && q.y > -120);
+}
+function knockBird(q, f) {
+  const kind = BIRDS[q.fat ? 'fat' : 'small'], b = makeCircle('bird', q.x, q.y, kind.r, kind.m);
+  q.down = true;
+  Object.assign(b, { fat: q.fat, wild: q.wild, dir: q.dir, age: 0, sleep: false, vx: f.vx * (q.fat ? 0.12 : 0.4), vy: q.fat ? 0 : -120, w: (Math.random() - 0.5) * 6 });
+  spawns.push(b);
+  f.vx *= 0.3; f.vy = Math.max(f.vy * 0.3, 60);
+  f.touched = true;
+  if (f.hops) f.bounced = true;
+  const colors = q.wild ? ['#FFFFFF', '#F2603C', '#FFB199'] : q.fat ? ['#FF9EC4', '#FFD3E4', '#E0709E'] : ['#FFFFFF', '#2FA7A0', '#BDEDE6'];
+  for (let i = 0; i < (q.fat ? 22 : 12); i++) particles.push({ x: q.x, y: q.y, vx: (Math.random() - 0.5) * 9, vy: -Math.random() * 5, life: 50 + Math.random() * 30,
+    color: pick(colors), points: [[-7, 0], [0, -3.4, 7, 0], [0, 3.4, -7, 0]], a: Math.random() * 6, spin: (Math.random() - 0.5) * 0.3, light: true });
+  addScore(q.fat ? 500 : 200, b);
+  playSquawk(q.fat);
+}
+function wakeUpBirds() {
+  for (const b of bodies.filter(b => b.kind === 'bird')) {
+    b.age += STEP;
+    if (b.age < 3 || !b.sleep && b.age < 6) continue;
+    bodies.splice(bodies.indexOf(b), 1);
+    wakeAround(b);
+    birds.push({ x: b.x, y: b.y, base: b.y, t: 0, dir: b.x > 800 ? 1 : -1, fat: b.fat, wild: b.wild, leave: true });
+  }
+}
+
+function drawBird(x, y, dir, fat, flap, dizzy, turn = 0, wild = false) {
+  ctx.save();
+  ctx.translate(x, y); ctx.scale(dir, 1); ctx.rotate(turn);
+  ctx.lineJoin = 'round';
+  const edge = wild ? '#6E1E0E' : fat ? '#8E2F5C' : '#0F4F57', main = wild ? ['#FFB199', '#F2603C', '#A8321C'] : fat ? ['#FFC4DB', '#FF8DB9', '#D65C92'] : ['#8BE4DA', '#2FA7A0', '#176A72'];
+  const wing = (wx, wy, s, back) => {
+    ctx.save(); ctx.translate(wx, wy); ctx.rotate(flap * 0.9 - 0.15); ctx.scale(s, s);
+    shape(back ? main[2] : round(-6, -6, 16, ...main), [[4, 0], [2, -22, -20, -22], [-16, -14], [-25, -14], [-17, -6], [-24, -3], [-12, 6, 4, 0]]);
+    outline(edge, 1.6);
+    ctx.restore();
+  };
+  if (fat) {
+    wing(4, -16, 0.95, true);
+    shape(main[2], [[-34, -4], [-58, -14], [-54, -2], [-60, 8], [-34, 12]]); outline(edge, 2);
+    ctx.strokeStyle = '#F08A2A'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+    for (const s of [-8, 8]) { line(s, 36, s, 44); line(s, 44, s + 8, 44); }
+    oval(0, 0, 43, 40, round(0, 0, 43, ...main)); ctx.beginPath(); ctx.ellipse(0, 0, 43, 40, 0, 0, 6.3); outline(edge, 2.4);
+    ctx.save(); ctx.beginPath(); ctx.ellipse(0, 0, 41.5, 38.5, 0, 0, 6.3); ctx.clip();
+    oval(10, 20, 32, 25, '#FFF1F6');
+    ctx.strokeStyle = 'rgba(214, 92, 146, 0.55)'; ctx.lineWidth = 2;
+    for (const [q, w] of [[14, 9], [24, 12]]) { ctx.beginPath(); ctx.arc(12, q - 6, w, 0.5, 2.6); ctx.stroke(); }
+    ctx.restore();
+    wing(-12, -2, 1.05, false);
+  } else {
+    wing(3, -5, 0.95, true);
+    shape(main[2], [[-14, 0], [-34, -9], [-29, 0], [-34, 8], [-13, 7]]); outline(edge, 1.5);
+    oval(0, 0, 19, 14, round(0, 0, 19, ...main)); ctx.beginPath(); ctx.ellipse(0, 0, 19, 14, 0, 0, 6.3); outline(edge, 1.7);
+    oval(4, 5.5, 12, 7, '#F4FFFB');
+    wing(-3, -2, 0.95, false);
+  }
+  const k = fat ? 1.5 : 1, ex = fat ? 21 : 9, ey = fat ? -14 : -4;
+  shape('#FFB02E', [[ex + 8 * k, ey], [ex + 22 * k, ey + 4 * k], [ex + 8 * k, ey + 8 * k]]); outline('#B5640C', 1.4);
+  circle(ex, ey, 5.4 * k, '#FFF'); ctx.beginPath(); ctx.arc(ex, ey, 5.4 * k, 0, 6.3); outline(edge, 1.2);
+  if (dizzy) { ctx.strokeStyle = '#23303A'; ctx.lineWidth = 1.8; const d = 2.6 * k; line(ex - d, ey - d, ex + d, ey + d); line(ex - d, ey + d, ex + d, ey - d); }
+  else { circle(ex + 1.6 * k, ey, 2.7 * k, '#23303A'); circle(ex + 2.4 * k, ey - k, k, '#FFF'); }
+  if (fat) oval(ex - 6, ey + 14, 6, 3.6, 'rgba(255, 90, 130, 0.45)');
+  ctx.restore();
+  ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
+}
+function drawBirds() {
+  for (const q of birds) drawBird(q.x, q.y, q.dir, q.fat, Math.sin(q.t * (q.leave ? 26 : q.fat ? 15 : 12)), false, q.leave ? -0.35 : Math.sin(q.t * 1.9) * 0.08, q.wild);
+  for (const b of bodies) if (b.kind === 'bird') {
+    drawBird(b.x, b.y, b.dir, b.fat, b.touched ? 0.4 : Math.sin(gameTime * 40), true, b.a * b.dir, b.wild);
+    for (let i = 0; i < 3; i++) { // звёздочки над головой
+      const a = gameTime * 5 + i * 2.1;
+      star(b.x + Math.cos(a) * b.r * 0.9, b.y - b.r - 12 + Math.sin(a) * 5, 5, '#FFE14A');
+    }
+  }
+}
+function star(x, y, r, color) {
+  shape(color, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(k => { const a = k * Math.PI / 5 - Math.PI / 2, q = k % 2 ? r * 0.45 : r; return [x + Math.cos(a) * q, y + Math.sin(a) * q]; }));
+}
+
+// ---------- Жук-летун ----------
+// После броска перелетает, не больше двух раз. В полёте его сбивает любой фрукт. Потом устаёт.
+const FLIGHTS = 2;
+function landingSpot(b) {
+  for (let i = 0; i < 40; i++) {
+    const x = rnd(FIELD_L - 30, FIELD_R - 10);
+    let top = GROUND_Y, under = null;
+    for (const o of bodies) if (o.box) {
+      const c = Math.abs(Math.cos(o.a)), s = Math.abs(Math.sin(o.a)), w = c * o.hw + s * o.hh, h = s * o.hw + c * o.hh;
+      if (Math.abs(x - o.x) < w + 4 && o.y - h < top) { top = o.y - h; under = { o, w, flat: Math.min(c, s) < 0.06 }; }
+    }
+    if (under && (!under.o.sleep || !under.flat || under.w < 16 || Math.abs(x - under.o.x) > under.w - 6)) continue;
+    const y = top - b.r - 0.5;
+    if (y < 120 || Math.hypot(x - b.x, y - b.y) < 130) continue;
+    if (bodies.some(o => o !== b && !o.box && Math.hypot(o.x - x, o.y - y) < o.r + b.r + 8)) continue;
+    return { x, y };
+  }
+  return null;
+}
+function updateFlyers() {
+  for (const b of bodies) {
+    if (b.type !== 'flyer' || !b.restless || sinceShot < 1.6 || !b.sleep || b.poison || b.dying || levelOver || !fruitsLeft) continue;
+    b.restless = false;
+    if (b.flights >= FLIGHTS) { b.tired = true; continue; }
+    const to = landingSpot(b);
+    if (!to) continue;
+    b.flights++;
+    wake(b);
+    wakeAround(b);
+    b.fly = { t: 0, dur: 1.1 + Math.hypot(to.x - b.x, to.y - b.y) / 420, x: b.x, y: b.y, to, up: 70 + Math.random() * 50 };
+    playBuzz(b.fly.dur);
+  }
+}
+function steer(b, h) {
+  const f = b.fly;
+  f.t += h;
+  const k = Math.min(1, f.t / f.dur), s = k * k * (3 - 2 * k);
+  const x = f.x + (f.to.x - f.x) * s, y = Math.max(50, f.y + (f.to.y - f.y) * s - Math.sin(Math.PI * k) * f.up);
+  b.vx = (x - b.x) / h; b.vy = (y - b.y) / h; b.w = -b.a * 5;
+  b.still = 0;
+  if (k >= 1) { b.fly = null; b.vx = b.vy = b.w = 0; }
+}
+
+// ---------- Зима ----------
+// Три зимних уровня подряд, потом пять обычных. Земля скользкая, под балками висят сосульки.
+let winter = false, icicles = [];
+function isWinter(lvl) { return lvl >= run.winter && (lvl - run.winter) % 8 < 3; }
+
+// Где повесить: снизу к широкой балке, чтобы под остриём оставалось место для жука
+function planIcicles(plan) {
+  const spots = [];
+  plan.blocks.forEach((b, host) => {
+    if (b.w < 60 || b.h > 24) return;
+    const under = b.y + b.h / 2;
+    const tryAt = (x, bug) => {
+      if (Math.abs(x - b.x) > b.w / 2 - 12) return;
+      let floor = GROUND_Y;
+      for (const o of plan.blocks) if (o !== b && Math.abs(o.x - x) < o.w / 2 + 11 && o.y + o.h / 2 > under + 1) floor = Math.min(floor, o.y - o.h / 2);
+      const len = Math.min(34, floor - under - 48);
+      if (len >= 14) spots.push({ host, dx: x - b.x, len, bug });
+    };
+    for (const q of plan.bugs) if (q.y > b.y && q.y - b.y < 130) tryAt(q.x + rnd(-6, 6), true);
+    for (let i = 0; i < 2; i++) tryAt(b.x + rnd(-0.4, 0.4) * b.w, false);
+  });
+  const list = [], want = rint(2, 4);
+  for (const s of shuffle(spots)) {
+    if (list.length >= want) break;
+    if (s.bug && list.filter(q => q.bug).length > 1) continue; // не над каждым жуком
+    if (list.some(q => q.host === s.host && Math.abs(q.dx - s.dx) < 34)) continue;
+    list.push(s);
+  }
+  return list;
+}
+function hangIcicles(plan) {
+  winter = !!plan.winter;
+  icicles = (plan.icicles || []).map((q, i) => { const host = bodies[q.host]; return { ...q, id: i + 3, body: host, hx: host.x, hy: host.y, x: host.x + q.dx, y: host.y + host.hh, vx: 0, vy: 0, fall: false }; });
+  if (winter) plan.blocks.forEach((b, i) => { bodies[i].snow = !plan.blocks.some(o => Math.abs(o.x - b.x) < (o.w + b.w) / 2 - 3 && Math.abs(o.y + o.h / 2 - b.y + b.h / 2) < 3); });
+}
+function dropIcicle(q) { if (q.fall) return; q.fall = true; q.age = 0; if (ready('icicle')) chime(1900, 0, 0.12); }
+function shakeIcicles(x, y, r) { for (const q of icicles) if (Math.hypot(q.x - x, q.y - y) < r) dropIcicle(q); }
+function moveIcicles(h) {
+  for (const q of icicles) {
+    const o = q.body;
+    if (!q.fall) {
+      if (o.dead || !bodies.includes(o) || Math.hypot(o.x - q.hx, o.y - q.hy) > 4 || Math.abs(o.a) > 0.04) dropIcicle(q);
+      else for (const f of bodies) if (f.kind === 'fruit' && !f.sleep && Math.abs(f.x - q.x) < f.r + 5 && f.y + f.r > q.y && f.y - f.r < q.y + q.len) dropIcicle(q);
+      continue;
+    }
+    q.age += h; q.vy += GRAVITY * h; q.y += q.vy * h;
+    const tip = q.y + q.len;
+    for (const b of bodies) {
+      if (b.kind === 'bug' && !b.dead && Math.abs(b.x - q.x) < b.r + 3 && tip > b.y - b.r && q.y < b.y + b.r) { b.dead = b.iced = q.broken = true; break; }
+      if (b.box && b !== o && q.age > 0.04 && Math.abs(b.x - q.x) < Math.abs(Math.cos(b.a)) * b.hw + Math.abs(Math.sin(b.a)) * b.hh && tip > b.y - Math.abs(Math.cos(b.a)) * b.hh - Math.abs(Math.sin(b.a)) * b.hw && q.y < b.y) {
+        if (b.type === 'glass' || b.type === 'crate') b.dead = true;
+        wake(b); q.broken = true; break;
+      }
+    }
+    if (tip > GROUND_Y) q.broken = true;
+    if (!q.broken) continue;
+    for (let i = 0; i < 8; i++) particles.push({ x: q.x, y: Math.min(GROUND_Y - 6, q.y + q.len * i / 8), vx: (Math.random() - 0.5) * 7, vy: -Math.random() * 5, life: 30 + Math.random() * 20, color: pick(['#DDF6FF', '#A9DDF2', '#FFFFFF']),
+      points: [[-4, 0], [0, -3], [5, 1], [0, 3]], a: Math.random() * 6, spin: (Math.random() - 0.5) * 0.5 });
+    playBlockDestroy('glass');
+  }
+  icicles = icicles.filter(q => !q.broken);
+}
+function drawIcicles() {
+  for (const q of icicles) for (const [dx, k] of q.fall ? [[0, 1]] : [[-9, 0.5], [9, 0.62], [0, 1]]) {
+    const x = q.x + dx, l = q.len * k, w = 3 + 3.5 * k;
+    shape('rgba(190, 232, 250, 0.95)', [[x - w, q.y], [x - w * 0.5, q.y + l * 0.6, x, q.y + l], [x + w * 0.5, q.y + l * 0.6, x + w, q.y]]); outline('#5FA3C4', 1.2);
+    ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 1.4; line(x - w * 0.35, q.y + 2, x - w * 0.15, q.y + l * 0.6);
+  }
+}
+function drawSnow(b) { // шапка снега, пока блок стоит ровно
+  if (Math.abs(b.a) > 0.12) { // ссыпалась
+    b.snow = false;
+    for (let i = 0; i < 6; i++) particles.push({ x: b.x + (Math.random() - 0.5) * b.hw * 2, y: b.y - b.hh, vx: (Math.random() - 0.5) * 2, vy: -Math.random() * 2, life: 30, color: '#FFFFFF', size: 2 + Math.random() * 2.5 });
+    return;
+  }
+  ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.a);
+  const w = b.hw + 3, n = Math.max(2, Math.round(w / 12)), pts = [[-w, -b.hh + 2], [-w, -b.hh - 7, -w + 5, -b.hh - 7], [w - 5, -b.hh - 7], [w, -b.hh - 7, w, -b.hh + 2]];
+  for (let i = 0; i < n; i++) { const x0 = w - 2 * w * i / n, x1 = w - 2 * w * (i + 1) / n; pts.push([(x0 + x1) / 2, -b.hh + 4 + noise(b.id + i) * 7, x1, -b.hh + 1.5]); }
+  shape('#FFFFFF', pts); outline('rgba(130, 170, 200, 0.7)', 1);
+  ctx.restore();
+}
+function drawSnowfall() { // все снежинки одним росчерком: почти бесплатно
+  const w = viewR - viewL + 60, t = calmMotion ? 0 : gameTime;
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+  ctx.beginPath();
+  for (let i = 0; i < 45; i++) {
+    const r = 1.6 + noise(i + 7) * 2.6, y = (noise(i + 90) * 760 + t * (30 + r * 14)) % 760 - 40, x = viewL - 30 + (noise(i) * w + t * wind * 0.25 + Math.sin(t * 0.9 + i) * 16 + w * 50) % w;
+    ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, 6.3);
+  }
+  ctx.fill();
+}
+function drawWarmClothes(p, r) { // шапка с помпоном и шарф
+  const [c, d] = [['#2E86DE', '#FFFFFF'], ['#F39C12', '#FFF3D0'], ['#16A085', '#E8FFF8']][p.id % 3];
+  ctx.strokeStyle = d; ctx.lineWidth = 6.5; ctx.beginPath(); ctx.arc(0, -2, r * 0.97, 0.5, Math.PI - 0.5); ctx.stroke();
+  ctx.strokeStyle = c; ctx.lineWidth = 5; ctx.setLineDash([6, 5]); ctx.stroke(); ctx.setLineDash([]);
+  if (p.type === 'helmet') return;
+  shape(c, [[-r * 0.8, -r * 0.5], [-r * 0.75, -r * 1.45, 0, -r * 1.5], [r * 0.75, -r * 1.45, r * 0.8, -r * 0.5]]); outline('rgba(20, 30, 50, 0.6)', 1.3);
+  ctx.fillStyle = d; ctx.beginPath(); ctx.roundRect(-r * 0.88, -r * 0.72, r * 1.76, 6.5, 3); ctx.fill(); outline('rgba(20, 30, 50, 0.45)', 1.1);
+  circle(0, -r * 1.55, 5, d); ctx.beginPath(); ctx.arc(0, -r * 1.55, 5, 0, 6.3); outline('rgba(20, 30, 50, 0.45)', 1.1);
+}
+
+// ---------- Взрыв динамита ----------
+let booms = [];
+// Мягкое пятно рисуется один раз в память, дальше ставится как штамп
+const stamps = {};
+function puff(x, y, r, name, stops) {
+  let s = stamps[name];
+  if (!s) {
+    s = stamps[name] = document.createElement('canvas'); s.width = s.height = 128;
+    const q = s.getContext('2d'), g = q.createRadialGradient(64, 64, 0, 64, 64, 64);
+    stops.forEach(([at, color]) => g.addColorStop(at, color));
+    q.fillStyle = g; q.fillRect(0, 0, 128, 128);
+  }
+  ctx.drawImage(s, x - r, y - r, r * 2, r * 2);
+}
+const soft = (rgb, a, b) => [[0, `rgba(${rgb}, ${a})`], [0.6, `rgba(${rgb}, ${b})`], [1, `rgba(${rgb}, 0)`]];
+const SMOKE = ['44, 36, 38', '66, 56, 56', '98, 86, 82'].map(c => soft(c, 0.95, 0.7)), GAS = ['206, 240, 70', '126, 196, 38'].map(c => soft(c, 0.5, 0.3));
+const FIRE = ['#FFFBE0', '#FFD84A'].map(c => [[0, c], [0.35, 'rgba(255, 176, 40, 0.95)'], [0.7, 'rgba(240, 84, 22, 0.6)'], [1, 'rgba(220, 50, 10, 0)']]);
+const BOOM_TIME = 1.2;
+
+function explode(b) {
+  booms.push({ x: b.x, y: b.y, t: 0, seed: b.id * 3 + 1 });
+  for (let i = 0; i < 18; i++) { // искры
+    const a = Math.random() * 6.28, v = 4 + Math.random() * 7;
+    particles.push({ x: b.x, y: b.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 2, life: 18 + Math.random() * 18, spark: true, color: pick(['#FFF3B0', '#FFC93C', '#FF8A1F']) });
+  }
+  for (let i = 0; i < 8; i++) { // горящие доски
+    const l = 9 + Math.random() * 13, w = 2.5 + Math.random() * 2.5;
+    particles.push({ x: b.x, y: b.y, vx: (Math.random() - 0.5) * 10, vy: -3 - Math.random() * 8, life: 60 + Math.random() * 30, color: pick(['#8A5528', '#5A3518', '#B9793F']),
+      points: [[-l, -w], [l, -w * 0.7], [l * 0.9, w], [-l, w]], a: Math.random() * 6, spin: (Math.random() - 0.5) * 0.6, burn: true });
+  }
+  shakeScreen(9);
+  playBoom();
+}
+function drawBoom(c) {
+  const t = c.t;
+  for (let i = 0; i < 8; i++) { // чёрный дым
+    const k = Math.min(1, Math.max(0, t - 0.1 - noise(i + c.seed) * 0.1) / 1);
+    if (k <= 0 || k >= 1) continue;
+    const a = i * 2.4 + c.seed, d = 16 + (20 + noise(i + 9) * 45) * Math.sqrt(k);
+    ctx.globalAlpha = Math.min(1, k * 9) * (1 - k) * 0.85;
+    puff(c.x + Math.cos(a) * d, c.y + Math.sin(a) * d * 0.75 - k * 70, 26 + k * 34 + noise(i + 20) * 11, 'smoke' + i % 3, SMOKE[i % 3]);
+  }
+  if (t < 0.5) for (let i = 0; i < 8; i++) { // огненный шар
+    const k = Math.min(1, t / 0.2), fade = Math.max(0, 1 - Math.max(0, t - 0.14) / 0.36), a = i * 2.4 + c.seed * 2, d = (i ? 14 + noise(i + c.seed) * 42 : 0) * Math.sqrt(k);
+    ctx.globalAlpha = fade;
+    puff(c.x + Math.cos(a) * d, c.y + Math.sin(a) * d * 0.9 - t * 35, (34 + noise(i + 5) * 24) * (0.5 + k * 0.6) * (0.45 + fade * 0.55), t < 0.18 ? 'fire0' : 'fire1', FIRE[t < 0.18 ? 0 : 1]);
+  }
+  if (t < 0.13) { // вспышка
+    ctx.globalAlpha = (1 - t / 0.13) * 0.95;
+    puff(c.x, c.y, 200, 'flash', [[0, '#FFFFFF'], [0.4, 'rgba(255, 246, 190, 0.85)'], [1, 'rgba(255, 220, 120, 0)']]);
+  }
+  ctx.globalAlpha = 1;
+}
+
+// Ящик с динамитом: шашки и горящий фитиль торчат сверху
+function drawSticks(L, T, w, h, id) {
+  const n = w > 42 ? 4 : 3, sw = Math.min(9.5, w * 0.72 / n), up = 13;
+  for (let i = 0; i < n; i++) {
+    const x = (i - (n - 1) / 2) * (sw + 1) - sw / 2, y = T - up + (i % 2) * 3;
+    const g = ctx.createLinearGradient(x, 0, x + sw, 0);
+    g.addColorStop(0, '#B3161B'); g.addColorStop(0.35, '#FF5A4D'); g.addColorStop(1, '#9C1015');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.roundRect(x, y, sw, up + 8, [3, 3, 0, 0]); ctx.fill(); outline('#5E0A0D', 1.2);
+    ctx.fillStyle = '#F6DDB0'; ctx.fillRect(x + 0.6, y + 5.5, sw - 1.2, 2.6);
+  }
+  ctx.strokeStyle = '#3B2A20'; ctx.lineWidth = 2; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(0, T - up); ctx.quadraticCurveTo(2, T - up - 9, 10, T - up - 8); ctx.stroke(); ctx.lineCap = 'butt';
+  const f = calmMotion ? 1 : 0.8 + Math.abs(Math.sin(gameTime * 23 + id)) * 0.5;
+  circle(11, T - up - 8, 6.5 * f, 'rgba(255, 170, 40, 0.5)');
+  star(11, T - up - 8, 6 * f, '#FFF2A0');
+  circle(11, T - up - 8, 2, '#FFF');
+}
+function drawFlameMark(q) {
+  circle(0, 0, q, '#FFE08A'); ctx.beginPath(); ctx.arc(0, 0, q, 0, 6.3); outline('#5E0A0D', 1.6);
+  shape('#E8401A', [[0, -q * 0.8], [q * 0.15, -q * 0.3, q * 0.5, -q * 0.15], [q * 0.75, q * 0.7, 0, q * 0.72], [-q * 0.75, q * 0.7, -q * 0.45, -q * 0.1], [-q * 0.2, -q * 0.05, 0, -q * 0.8]]);
+  shape('#FFC93C', [[0, -q * 0.1], [q * 0.45, q * 0.55, 0, q * 0.62], [-q * 0.45, q * 0.55, 0, -q * 0.1]]);
+}
+
+function playBoom() { // низкий толчок, треск и раскат
+  if (!ready('boom')) return;
+  tone(150, 30, 0, 0.75, 0.75);
+  tone(62, 24, 0.03, 1.1, 0.5, 'triangle');
+  rustle(4200, 300, 0, 0.16, 0.5, 'bandpass');
+  rustle(1300, 60, 0, 1.15, 0.6);
+}
+function playSquawk(fat) {
+  if (!ready('squawk')) return;
+  const k = fat ? 0.5 : 1;
+  tone(1250 * k, 620 * k, 0, 0.16, 0.2, 'sawtooth'); tone(980 * k, 420 * k, 0.15, 0.22, 0.17, 'sawtooth');
+}
+function playBuzz(length) {
+  if (!ready('buzz')) return;
+  tone(165, 215, 0, length * 0.5, 0.06, 'sawtooth', 0.08); tone(215, 150, length * 0.5, length * 0.5, 0.06, 'sawtooth', 0.03);
+}
+
+// Светлый контур-наклейка вокруг фрукта: сразу видно, кто свой
+const halos = {};
+function halo(type) {
+  if (halos[type]) return halos[type];
+  const S = 336, k = S / 84, c = document.createElement('canvas'), m = document.createElement('canvas'), game = ctx, was = [mood, eyesShut];
+  c.width = c.height = m.width = m.height = S;
+  ctx = c.getContext('2d'); ctx.translate(S / 2, S / 2); ctx.scale(k, k); mood = 'smile'; eyesShut = false;
+  FRUITS[type].draw();
+  ctx = game; [mood, eyesShut] = was;
+  const q = m.getContext('2d');
+  for (let i = 0; i < 24; i++) q.drawImage(c, Math.cos(i * 0.2618) * 2.1 * k, Math.sin(i * 0.2618) * 2.1 * k);
+  q.globalCompositeOperation = 'source-in'; q.fillStyle = '#FFFDF3'; q.fillRect(0, 0, S, S);
+  return halos[type] = m;
+}
+function paintFruit(type, b) {
+  ctx.drawImage(halo(type), -42, -42, 84, 84);
+  FRUITS[type].draw(b);
+}
+
+// ---------- Состояние игры ----------
+let particles = [];
+let mode = 'menu';            // menu или game
+let level = 1;
+let score = 0;
+let scoreAtLevelStart = 0;
+let levelPlan = null;         // план уровня: нужен, чтобы повторить тот же самый
+let run = null;               // порядок новинок этой игры
+let fruitsLeft = 0;
+let isDragging = false;
+let pull = { x: 0, y: 0 };    // натяжение относительно рогатки
+let grab = { x: 0, y: 0 };
+let gameWon = false;
+let levelOver = false;
+let cooldown = 0;             // сколько ждать до следующего выстрела
+let sinceShot = 0;
+let overlayDelay = -1;
+let banner = null;            // объявление новинки в начале уровня
+
+const SAVE_KEY = 'fruitsProgress1', RECORD_KEY = 'fruitsRecords1', SEEN_KEY = 'fruitsSeen1', SOUND_KEY = 'fruitsSound1';
+let slices = 0, streak = 0;   // дольки за всю игру и серия побед подряд
+let records = { score: 0, streak: 0 }, seen = [];
+const el = id => document.getElementById(id);
+
+function store(key, value) {
+  try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* браузер запретил сохранение */ }
+}
+function recall(key) {
+  try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; }
+}
+
+function saveProgress(nextLevel = level, points = scoreAtLevelStart, plan = levelPlan) {
+  store(SAVE_KEY, { level: nextLevel, score: points, plan, slices, streak, run });
+}
+
+function newGame() { // рекорды и знакомства остаются
+  level = 1;
+  score = scoreAtLevelStart = slices = streak = 0;
+  levelPlan = null;
+  run = newRun();
+}
+
+function initLevel() {
+  if (!levelPlan) levelPlan = generateLevel(level);
+  if (!levelPlan.queue) levelPlan.queue = makeQueue(level, levelPlan.fruits);
+  buildLevel(levelPlan);
+  wind = levelPlan.wind || 0;
+  particles = [];
+  popups = [];
+  shake = 0;
+  fruitsLeft = levelPlan.fruits;
+  gameWon = levelOver = isDragging = false;
+  cooldown = 0;
+  overlayDelay = -1;
+  scoreAtLevelStart = score;
+  const fresh = freshOn(level), who = FRUITS[fresh] || BUGS[fresh], odd = { wind: ['Watch the wind!', 'it blows fruits off course'], crate: ['Dynamite crate', 'hit it and... boom!'], birds: ['Birds in the sky', 'hit one – it drops and smashes'], fat: ['Fat bird!', 'drop it on their heads'] }[fresh];
+  banner = !fresh ? null : { type: fresh, life: 4, text: who ? `New ${FRUITS[fresh] ? 'fruit' : 'bug'}: ${who.name}` : odd[0], about: who ? who.about : odd[1] };
+  if (levelPlan.winter && !isWinter(level - 1)) banner = { type: 'winter', life: 4, text: 'Winter is here!', about: 'slippery ground, sharp icicles', next: banner };
+  seen = [...new Set([...seen, ...levelPlan.queue, ...levelPlan.bugs.map(b => b.type)])];
+  store(SEEN_KEY, seen);
+  saveProgress();
+  updateUI();
+}
+
+// ---------- Меню ----------
+function show(id, on) { el(id).hidden = !on; }
+
+function openMenu() {
+  mode = 'menu';
+  isDragging = false;
+  overlayDelay = -1;
+  show('overlay', false);
+  show('ui', false);
+  show('menuButton', false);
+  show('menu', true);
+  const saved = recall(SAVE_KEY), going = saved && (saved.level > 1 || saved.score > 0);
+  el('playButton').textContent = going ? `Continue: level ${saved.level}` : 'Play';
+  show('newButton', !!going);
+  el('newButton').textContent = 'New game';
+}
+
+function startGame() {
+  initAudio();
+  mode = 'game';
+  show('menu', false);
+  show('overlay', false);
+  show('ui', true);
+  show('menuButton', true);
+  initLevel();
+}
+
+function play() {
+  const saved = recall(SAVE_KEY);
+  if (saved && saved.run) {
+    ({ level, score, run } = saved);
+    levelPlan = saved.plan;
+    slices = saved.slices || 0;
+    streak = saved.streak || 0;
+    for (const n of NOVELTIES) if (n !== run.start && !run.order.includes(n)) run.order.push(n); // новинки из свежей версии
+    if (!run.winter) run.winter = level < 5 ? 6 : 5 + (level - 4) % 8; // в старой игре зима начнётся со следующего уровня
+  } else newGame();
+  startGame();
+}
+
+// Новая игра стирает уровень и очки, поэтому второе нажатие
+function askNewGame() {
+  const b = el('newButton');
+  if (b.textContent === 'New game') { b.textContent = 'Start over? Sure?'; return; }
+  newGame();
+  startGame();
+}
+
+function toggleSound(on = !soundsEnabled) {
+  soundsEnabled = on;
+  store(SOUND_KEY, on);
+  el('soundButton').textContent = on ? 'Sound: on' : 'Sound: off';
+}
+
+// Портреты героев рисуются теми же функциями, что и в игре
+function portrait(type, known, size = 124) {
+  const c = document.createElement('canvas'), game = ctx;
+  c.width = c.height = size;
+  ctx = c.getContext('2d');
+  ctx.translate(size / 2, size / 2 + size * 0.04);
+  ctx.scale(size / 62, size / 62);
+  mood = 'smile'; eyesShut = false;
+  if (FRUITS[type]) paintFruit(type); else { ctx.scale(type === 'flyer' ? 0.78 : 0.95, type === 'flyer' ? 0.78 : 0.95); drawBugBody({ type, armor: type === 'helmet', id: 1 }, {}); }
+  if (!known) { // ещё не встречали: только силуэт
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalCompositeOperation = 'source-in';
+    ctx.fillStyle = 'rgba(60, 35, 20, 0.38)';
+    ctx.fillRect(0, 0, size, size);
+  }
+  ctx = game;
+  return c;
+}
+
+// Две команды: слева фрукты, справа жуки
+function openGuide() {
+  for (const [id, team] of [['teamFruits', Object.keys(FRUITS).filter(t => t !== 'pea')], ['teamBugs', Object.keys(BUGS)]]) {
+    el(id).innerHTML = '';
+    for (const type of team) {
+      const who = FRUITS[type] || BUGS[type], known = seen.includes(type), card = document.createElement('div'), text = document.createElement('div');
+      card.className = 'hero';
+      text.innerHTML = known ? `<b>${who.name}</b>${who.about}` : '<b>???</b>not met yet';
+      card.append(portrait(type, known), text);
+      el(id).append(card);
+    }
+  }
+  show('guide', true);
+}
+
+// ---------- Ход игры ----------
+function canShoot() { return mode === 'game' && cooldown <= 0 && fruitsLeft > 0 && !levelOver; }
+
+function nextType(ahead = 0) { return levelPlan.queue[levelPlan.fruits - fruitsLeft + ahead]; }
+
+function launchFruit(px, py) {
+  if (!canShoot()) return;
+  initAudio();
+  playShoot();
+  makeFruit(nextType(), SLING_X + px, SLING_Y + py, -px * SHOT_SPEED, -py * SHOT_SPEED);
+  fruitsLeft--;
+  cooldown = SHOOT_COOLDOWN;
+  sinceShot = 0;
+  for (const b of bodies) if (b.type === 'flyer' && b.kind === 'bug') b.restless = true;
+  banner = banner && banner.next || null;
+  updateUI();
+}
+
+function removeDead() {
+  if (spawns.length) { bodies.push(...spawns); spawns = []; }
+  for (const b of bodies.filter(b => b.dead)) {
+    bodies.splice(bodies.indexOf(b), 1);
+    wakeAround(b);
+    if (b.kind === 'bug') destroyBug(b); else destroyBlock(b);
+  }
+}
+
+function updateGame() {
+  updateEffects();
+  cheerSounds();
+  if (mode !== 'game') return;
+  cooldown -= STEP;
+  sinceShot += STEP;
+  if (banner && (banner.life -= STEP) <= 0) banner = banner.next || null;
+  for (const b of bodies) if (b.kind === 'fruit') {
+    b.trail.push({ x: b.x, y: b.y });
+    if (b.trail.length > 20) b.trail.shift();
+    b.age += STEP;
+    if (b.type === 'banana' && b.touched && !b.sleep) { // кувыркается, пока скачет
+      b.turn = (b.turn || 0) * (b.hops > 0 ? 0.995 : 0.93);
+      b.tilt = b.hops > 0 || Math.abs(b.turn) > 1 ? b.tilt + b.turn * STEP : b.tilt * 0.85;
+      if (b.tilt > Math.PI) b.tilt -= Math.PI * 2;
+      if (b.tilt < -Math.PI) b.tilt += Math.PI * 2;
+      continue;
+    }
+    // В полёте фрукт смотрит туда, куда летит, после удара выравнивается
+    const aim = b.touched || b.vx < 50 ? 0 : Math.atan2(b.vy, b.vx) * 0.8;
+    b.tilt += (aim - b.tilt) * 0.2;
+  } else if (b.guard > 0) b.guard -= STEP;
+  for (let i = 0; i < SUBSTEPS; i++) {
+    physicsStep(STEP / SUBSTEPS);
+    for (const b of bodies) if (b.bounced) hopBanana(b);
+    moveBirds(STEP / SUBSTEPS);
+    if (icicles.length) moveIcicles(STEP / SUBSTEPS);
+    removeDead();
+  }
+  updateFlyers();
+  wakeUpBirds();
+  if (Math.round(gameTime / STEP) % 5 === 0) wakeHanging();
+  updateClouds();
+  removeDead();
+  for (const p of particles) {
+    if (p.dust) p.vy -= 0.02; else if (p.light) { p.vy = Math.min(1.6, p.vy + 0.12); p.vx *= 0.95; } else if (!p.ring) p.vy += 0.25;
+    p.x += p.vx;
+    p.y += p.vy;
+    p.life--;
+  }
+  particles = particles.filter(p => p.life > 0);
+
+  // Фрукты кончились: ждём, пока всё успокоится и рассеется дым, но не дольше 8 секунд
+  if (!levelOver && fruitsLeft === 0 && sinceShot > 1 && !clouds.length && !bodies.some(b => b.dying) && !icicles.some(q => q.fall) && (sinceShot > 8 || bodies.every(b => b.sleep))) {
+    levelOver = true;
+    streak = 0;
+    saveProgress();
+    playFail();
+    const left = bodies.filter(b => b.kind === 'bug').length;
+    showOverlay(left === 1 ? 'Just one bug left!' : `${left} bugs left`);
+  }
+  if (overlayDelay > 0 && (overlayDelay -= STEP) <= 0) showOverlay('');
+}
+
+function burst(b, count, spread, up, life, color, size) {
+  for (let i = 0; i < count; i++) particles.push({
+    x: b.x, y: b.y, vx: (Math.random() - 0.5) * spread, vy: (Math.random() - 0.5) * spread - up,
+    life, color, size: Math.random() * 5 + size
+  });
+}
+
+const CHUNKS = { wood: ['#B9793F', '#8A5528', '#D19A5F'], stone: ['#8D929B', '#6B707B', '#A9AEB7'], glass: ['#BDEBF7', '#E6F8FC', '#8FD3E6'],
+                 brick: ['#B9553B', '#8E3B28', '#D9816A'], crate: ['#C98F4E', '#8A5A1E', '#D6241F'] };
+
+function addScore(points, b, word = '') {
+  if (levelOver) return;
+  score += points;
+  popups.push({ text: (word && word + ' ') + '+' + points, x: b.x, y: b.y - 18, life: word ? 85 : 50, big: points >= 500 });
+  updateUI();
+}
+
+function destroyBlock(block) {
+  if (block.type === 'crate') {
+    explode(block);
+    blastWave(block, 135, 2400, '#FFE3A0');
+  } else playBlockDestroy(block.type);
+  chunks(block, CHUNKS[block.type], 9, block.type === 'glass' ? 9 : 7);
+  if (block.type === 'stone') shakeScreen(1); // обычные удары экран почти не трясут
+  addScore(MATERIALS[block.type].score, block);
+}
+
+function destroyBug(bug) {
+  playBugHit();
+  chunks(bug, [...BUGS[bug.type].shell, BUGS[bug.type].skin], 14, 10);
+  if (bug.type === 'stink') {
+    clouds.push({ x: bug.x, y: bug.y, life: CLOUD_TIME, seed: bug.id * 7, done: new Set([bug.id]) });
+    playGas();
+  }
+  if (levelOver) return;
+  addScore(bug.type === 'helmet' ? 800 : bug.shotDown ? 1000 : 500, bug, bug.iced ? 'Iced!' : bug.poisoned ? 'Poisoned!' : bug.shotDown ? 'Shot down!' : '');
+  if (!bodies.some(b => b.kind === 'bug')) {
+    gameWon = levelOver = true;
+    finishLevel();
+    playVictory();
+    spawnConfetti();
+    overlayDelay = 1; // сначала конфетти, через секунду окно
+  }
+}
+
+let earned = 0, beaten = false;
+const number = n => String(n).replace(/\B(?=(\d{3})+$)/g, ',');
+
+// Три дольки - осталась половина фруктов, две - хотя бы один, одна - за победу
+function finishLevel() {
+  earned = fruitsLeft >= levelPlan.fruits / 2 ? 3 : fruitsLeft > 0 ? 2 : 1;
+  const bonus = fruitsLeft * 300;
+  score += bonus;
+  slices += earned;
+  streak++;
+  beaten = scoreAtLevelStart < records.score && score > records.score;
+  records.score = Math.max(records.score, score);
+  records.streak = Math.max(records.streak, streak);
+  store(RECORD_KEY, records);
+  saveProgress(level + 1, score, null); // победа не потеряется, даже если закрыть игру
+  updateUI();
+}
+
+function spawnConfetti() {
+  const colors = ['#E5392E', '#FCD93A', '#8CC63F', '#FF8A3D', '#F0727A', '#FFF6DF', '#8B52B0'];
+  for (let i = 0; i < 60; i++) particles.push({
+    x: WORLD_W / 2 + (Math.random() - 0.5) * 200, y: WORLD_H / 2,
+    vx: (Math.random() - 0.5) * 15, vy: -Math.random() * 15 - 5,
+    life: 60, color: pick(colors), size: Math.random() * 8 + 4, isConfetti: true
+  });
+}
+
+function showOverlay(text) {
+  if (mode !== 'game') return;
+  banner = null;
+  el('overlayTitle').innerHTML = gameWon ? bubble('YOU WIN!', GREEN) : bubble('BUGS WIN!', VIOLET);
+  el('overlayText').textContent = text;
+  show('overlayText', !!text);
+  el('overlayCard').classList.toggle('lost', !gameWon);
+  const juicy = Array.from({ length: 8 }, (_, i) => { // кружок апельсина из восьми секторов
+    const a = i * Math.PI / 4 + 0.09, e = (i + 1) * Math.PI / 4 - 0.09, m = (a + e) / 2, at = (q, r) => `${(50 + Math.cos(q) * r).toFixed(1)} ${(50 + Math.sin(q) * r).toFixed(1)}`;
+    return `<path fill="#FF9A2E" stroke="#FF9A2E" stroke-width="3" stroke-linejoin="round" d="M${at(m, 8)}L${at(a, 32)}Q${at(m, 37)} ${at(e, 32)}Z"/>`;
+  }).join('');
+  el('overlaySlices').innerHTML = !gameWon ? '' : [0, 1, 2].map(i =>
+    `<svg viewBox="0 0 100 100" class="${i < earned ? 'won' : ''}" style="animation-delay:${i * 0.25}s"><circle cx="50" cy="50" r="46" fill="#F07A12" stroke="#B5500A" stroke-width="4"/><circle cx="50" cy="50" r="39" fill="#FFEFD0"/>${juicy}</svg>`).join('');
+  show('overlaySlices', gameWon);
+  if (gameWon) for (let i = 0; i < earned; i++) setTimeout(() => playFeather(i), 150 + i * 250);
+  el('overlayScore').textContent = number(score);
+  show('overlayPoints', gameWon);
+  show('ribbon', gameWon && beaten);
+  el('overlayButton').textContent = gameWon ? 'Next level' : 'Try again';
+  show('otherButton', !gameWon);
+  show('overlay', true);
+}
+
+function nextLevel() {
+  show('overlay', false);
+  if (gameWon) { level++; levelPlan = null; }
+  else score = scoreAtLevelStart; // повтор той же расстановки
+  initLevel();
+}
+
+function otherLevel() { // та же сложность, другая расстановка
+  show('overlay', false);
+  score = scoreAtLevelStart;
+  levelPlan = null;
+  initLevel();
+}
+
+function updateUI() {
+  el('level').textContent = level;
+  el('score').textContent = number(score);
+  el('fruits').textContent = fruitsLeft;
+}
+
+// ---------- Отрисовка ----------
+function circle(x, y, r, color) {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function shadow(on) {
+  ctx.shadowColor = on ? 'rgba(0, 0, 0, 0.45)' : 'transparent';
+  ctx.shadowBlur = on ? 7 * scale * dpr : 0;
+  ctx.shadowOffsetX = ctx.shadowOffsetY = on ? 6 * scale * dpr : 0;
+}
+
+function drawFruit(type, x, y, tilt = 0, size = 1, b = null) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(tilt);
+  if (b) squashBy(b);
+  ctx.scale(size, size);
+  eyesShut = !b && (gameTime + x * 0.013) % 3.4 < 0.1;
+  if (b) mood = b.dazed > 0 ? 'ouch' : b.sleep || b.touched && !b.hops ? 'smile' : 'fly';
+  paintFruit(type, b);
+  ctx.restore();
+}
+
+// Подпись: тёмные буквы на полупрозрачной плашке. Очки (points) без плашки, с кремовой обводкой.
+function label(text, x, y, size, points = false) {
+  size = Math.max(size, 14 / scale); // на маленьком экране не мельче 14 точек
+  ctx.font = `bold ${size}px ui-rounded, "Arial Rounded MT Bold", Arial, sans-serif`;
+  ctx.textAlign = 'center';
+  const w = ctx.measureText(text).width, pad = size * 0.6;
+  x = Math.max(x, viewL + w / 2 + pad + 8);
+  if (points === 'soft') { // белая, с мягкой тенью
+    ctx.shadowColor = 'rgba(20, 45, 80, 0.75)'; ctx.shadowBlur = 7 * dpr;
+    ctx.fillStyle = '#FFF';
+    ctx.fillText(text, x, y); ctx.fillText(text, x, y);
+    ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0;
+    return;
+  }
+  if (points) {
+    ctx.lineJoin = 'round'; ctx.lineWidth = size * 0.3; ctx.strokeStyle = '#FFF8E4';
+    ctx.strokeText(text, x, y);
+    ctx.lineJoin = 'miter';
+  } else {
+    ctx.fillStyle = 'rgba(255, 248, 228, 0.8)';
+    ctx.beginPath(); ctx.roundRect(x - w / 2 - pad, y - size * 1.13, w + pad * 2, size * 1.6, size * 0.6); ctx.fill();
+  }
+  ctx.fillStyle = points === 'big' ? '#C22A12' : '#3A2213';
+  ctx.fillText(text, x, y);
+}
+
+// Ждущие фрукты иногда подпрыгивают
+function hop(i) { return calmMotion ? 0 : Math.max(0, Math.sin(gameTime * 2.4 + i * 1.9) - 0.8) * 45; }
+
+// Кто следующий: фрукты ждут на земле слева от рогатки
+function drawQueue() {
+  const waiting = canShoot() || isDragging ? fruitsLeft - 1 : fruitsLeft, skip = fruitsLeft - waiting;
+  for (let i = 0; i < waiting; i++) {
+    const type = nextType(i + skip);
+    mood = 'smile';
+    drawFruit(type, SLING_X - 45 - i * 34, GROUND_Y - FRUITS[type].r * 0.75 - hop(i), 0, 0.75);
+  }
+}
+
+function squashBy(b, idle = 0) {
+  const k = (b.squash || 0) + idle;
+  if (k) ctx.scale(1 + k, 1 - k);
+}
+
+function drawBlock(b) {
+  const w = b.hw * 2, h = b.hh * 2, L = -b.hw, T = -b.hh, long = w >= h, n = b.id * 13;
+  ctx.save();
+  ctx.translate(b.x, b.y);
+  ctx.rotate(b.a);
+  if (b.type === 'crate') drawSticks(L, T, w, h, b.id);
+  shadow(true);
+  ctx.fillStyle = b.type === 'crate' ? '#C98F4E' : b.type === 'glass' ? 'rgba(150, 214, 232, 0.72)' : b.type === 'stone' ? '#8D929B' : b.type === 'brick' ? pick4(n, ['#B9583F', '#AE4E38', '#C16449', '#A84A35']) : pick4(n, ['#B9793F', '#AD6E38', '#C08347', '#A96A36']);
+  ctx.fillRect(L, T, w, h);
+  shadow(false);
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(L, T, w, h);
+  ctx.clip();
+  if (b.type === 'wood') { // волокна, сучок и гвозди
+    ctx.strokeStyle = 'rgba(82, 43, 15, 0.38)';
+    ctx.lineWidth = 1.4;
+    const side = long ? h : w, len = long ? w : h, rows = Math.max(2, Math.round(side / 7));
+    for (let i = 1; i < rows; i++) {
+      const d = -side / 2 + side * i / rows, k = (noise(n + i) - 0.5) * 5;
+      ctx.beginPath();
+      if (long) { ctx.moveTo(-len / 2, d); ctx.bezierCurveTo(-len / 6, d + k, len / 6, d - k, len / 2, d); }
+      else { ctx.moveTo(d, -len / 2); ctx.bezierCurveTo(d + k, -len / 6, d - k, len / 6, d, len / 2); }
+      ctx.stroke();
+    }
+    const q = (noise(n + 20) - 0.5) * len * 0.5;
+    ctx.strokeStyle = ctx.fillStyle = 'rgba(82, 43, 15, 0.5)';
+    ctx.beginPath();
+    ctx.ellipse(long ? q : 0, long ? 0 : q, long ? 5 : 3, long ? 3 : 5, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    for (const s of [-1, 1]) circle(long ? s * (len / 2 - 6) : 0, long ? 0 : s * (len / 2 - 6), 1.7, '#5A3A22');
+  } else if (b.type === 'brick') { // кладка
+    if (h > 24 || w > 44) {
+      ctx.strokeStyle = 'rgba(240, 214, 190, 0.75)';
+      ctx.lineWidth = 1.8;
+      const rows = Math.max(1, Math.round(h / 12)), rh = h / rows, bw = 24;
+      for (let r = 0; r < rows; r++) {
+        if (r) line(L, T + r * rh, -L, T + r * rh);
+        for (let x = L + (r % 2 ? bw / 2 : bw); x < -L - 3; x += bw) line(x, T + r * rh, x, T + (r + 1) * rh);
+      }
+    }
+    for (let i = 0; i < w * h / 170; i++)
+      circle(L + noise(n + i) * w, T + noise(n + i + 50) * h, 0.8 + noise(n + i + 99) * 1.3, i % 2 ? 'rgba(70, 20, 10, 0.3)' : 'rgba(255, 220, 200, 0.25)');
+  } else if (b.type === 'stone') { // крапинки и сколы
+    for (let i = 0; i < w * h / 130; i++)
+      circle(L + noise(n + i) * w, T + noise(n + i + 50) * h, 1 + noise(n + i + 99) * 2, i % 2 ? 'rgba(50, 54, 64, 0.28)' : 'rgba(255, 255, 255, 0.25)');
+  } else if (b.type === 'crate') { // доски, рамка и знак огня
+    ctx.strokeStyle = 'rgba(82, 43, 15, 0.55)'; ctx.lineWidth = 1.6;
+    const rows = Math.max(2, Math.round(h / 11));
+    for (let r = 1; r < rows; r++) line(L, T + h * r / rows, -L, T + h * r / rows);
+    ctx.fillStyle = '#A06A33';
+    for (const s of [L, -L - 6]) ctx.fillRect(s, T, 6, h);
+    for (const x of [L + 3, -L - 3]) for (const y of [T + 5, -T - 5]) circle(x, y, 1.4, '#4A2A13');
+    drawFlameMark(Math.min(w, h) * 0.33);
+  } else { // блики на стекле
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.42)';
+    const size = Math.max(w, h);
+    for (const [at, wide] of [[0.25, 7], [0.45, 3]]) {
+      const d = -size / 2 + size * at;
+      ctx.beginPath();
+      ctx.moveTo(d - size, size); ctx.lineTo(d + size, -size); ctx.lineTo(d + size + wide, -size); ctx.lineTo(d - size + wide, size);
+      ctx.fill();
+    }
+  }
+  if (b.cracks) drawCracks(b);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.22)'; // свет сверху, тень снизу
+  ctx.fillRect(L, T, w, 3);
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.16)';
+  ctx.fillRect(L, -T - 3, w, 3);
+  ctx.restore();
+  ctx.strokeStyle = b.type === 'glass' ? '#5FA9BF' : b.type === 'stone' ? '#5B606B' : b.type === 'brick' ? '#6E2A1B' : b.type === 'crate' ? '#8A5A1E' : '#6B3F1D';
+  ctx.lineWidth = 1.8;
+  ctx.strokeRect(L + 0.9, T + 0.9, w - 1.8, h - 1.8);
+  ctx.restore();
+}
+function pick4(n, list) { return list[Math.floor(noise(n) * list.length)]; }
+
+// Жук: круглый панцирь, усики, лапки и лицо. Следит за фруктом, вблизи пугается.
+// Фрукты кончились, а жуки живы: прыгают и хихикают
+function cheering() {
+  return mode === 'game' && !gameWon && fruitsLeft === 0 && sinceShot > 1.2 && !bodies.some(b => b.kind === 'fruit' && !b.sleep) && bodies.some(b => b.kind === 'bug');
+}
+let giggleAt = 0;
+function cheerSounds() {
+  if (levelOver || !cheering() || gameTime < giggleAt) return; // под табличкой молчат
+  giggleAt = gameTime + rnd(0.45, 0.9);
+  if (!ready('giggle')) return;
+  const k = rnd(0.85, 1.25), n = rint(2, 3);
+  for (let i = 0; i < n; i++) tone(900 * k * (1 - i * 0.08), 640 * k * (1 - i * 0.08), i * 0.11, 0.09, 0.11, 'triangle', 0.01);
+}
+function cheerJump(p) { // высота прыжка своя у каждого жука
+  if (calmMotion || p.dying) return 0;
+  const s = Math.sin(gameTime * 7 + p.id * 1.7);
+  return s > 0 ? s * 10 : 0;
+}
+
+function drawBug(p) {
+  const fruit = bodies.filter(b => b.kind === 'fruit' && !b.sleep)
+    .sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
+  const dist = fruit ? Math.hypot(fruit.x - p.x, fruit.y - p.y) : Infinity;
+  const scared = dist < 330 || Math.hypot(p.vx, p.vy) > 80;
+  let look = null;
+  if (fruit) { // взгляд на фрукт с учётом поворота самого жука
+    const a = Math.atan2(fruit.y - p.y, fruit.x - p.x) - p.a;
+    look = [Math.cos(a), Math.sin(a)];
+  }
+  ctx.save();
+  const happy = cheering();
+  if (happy) look = [Math.sin(gameTime * 2 + p.id) * 0.5, -0.8];
+  ctx.translate(p.x + (scared && !calmMotion ? Math.sin(gameTime * 55 + p.id) * 0.8 : 0), p.y - (happy ? cheerJump(p) : 0));
+  if (happy && !calmMotion) ctx.rotate(Math.sin(gameTime * 7 + p.id * 1.7) * 0.12);
+  squashBy(p, p.sleep && !scared ? Math.sin(gameTime * 2.2 + p.id) * 0.015 : 0);
+  ctx.rotate(p.a);
+  if (p.dying) ctx.rotate(Math.PI * Math.min(1, (AGONY - p.dying) / 0.3));
+  drawBugBody(p, { scared, look, dazed: p.dazed > 0, sick: p.poison > 0, dead: p.dying > 0, blink: !scared && (gameTime * 0.7 + noise(p.id) * 5) % 3 < 0.09 });
+  ctx.restore();
+}
+
+function drawBugBody(p, { scared, look, dazed, sick, dead, blink }) {
+  const kind = p.tired ? { ...BUGS.flyer, skin: '#FF7B6B' } : BUGS[p.type], r = kind.r, ink = '#2A1420', sway = calmMotion ? 0 : Math.sin(gameTime * 3 + p.id) * 1.5;
+  if (p.type === 'flyer') { // прозрачные крылья: в полёте машут, сидя сложены
+    const beat = p.fly ? Math.sin(gameTime * 60) * 0.5 : p.tired ? -0.75 : -0.25;
+    for (const s of [-1, 1]) for (const [turn, len] of [[-0.45, 34], [0.1, 26]]) {
+      ctx.save(); ctx.scale(s, 1); ctx.translate(6, -10); ctx.rotate(turn - beat * 0.8);
+      oval(len * 0.62, 0, len * 0.6, len * 0.26, 'rgba(225, 250, 255, 0.72)'); ctx.beginPath(); ctx.ellipse(len * 0.62, 0, len * 0.6, len * 0.26, 0, 0, 6.3); outline('rgba(40, 95, 110, 0.75)', 1.3);
+      ctx.restore();
+    }
+  }
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = kind.edge;
+  ctx.lineWidth = 2.6;
+  for (const s of [-1, 1]) for (const [a, q] of [[0.15, 3], [0.6, 4], [1.05, 3]]) { // лапки
+    const x = Math.cos(a) * r * 0.9 * s, y = Math.sin(a) * r * 0.9;
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + s * (q + 1), y - 1, x + s * q, Math.min(r, y + 5)); ctx.stroke();
+  }
+  if (!p.armor) for (const s of [-1, 1]) { // усики
+    const bent = p.type === 'helmet' ? 0.6 : 1;
+    ctx.lineWidth = 1.9;
+    ctx.beginPath(); ctx.moveTo(s * 5, -r + 3); ctx.quadraticCurveTo(s * 6, -r - 7 * bent, s * 12 + sway, -r - 8 * bent); ctx.stroke();
+    circle(s * 12 + sway, -r - 8 * bent, 2.3, kind.edge);
+  }
+  shadow(true);
+  circle(0, 0, r, round(0, 0, r, ...kind.shell));
+  shadow(false);
+  ctx.beginPath(); ctx.arc(0, 0, r - 0.8, 0, Math.PI * 2); outline(kind.edge, 1.7);
+  ctx.save();
+  ctx.beginPath(); ctx.arc(0, 0, r - 1.5, 0, Math.PI * 2); ctx.clip();
+  if (p.type === 'plain') for (const [x, y, q] of [[-13, -9, 3.6], [13, -9, 3.6], [-17, 4, 3.2], [17, 4, 3.2], [-6, -17, 2.6], [6, -17, 2.6]]) circle(x, y, q, '#3A0F16');
+  if (p.type === 'flyer') { // светлые полоски
+    ctx.strokeStyle = 'rgba(240, 255, 160, 0.6)'; ctx.lineWidth = 2.6;
+    for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(s * 4, -19); ctx.quadraticCurveTo(s * 15, -12, s * 17, 4); ctx.stroke(); }
+  }
+  if (p.type === 'stink') { // полосы и бородавки
+    ctx.strokeStyle = 'rgba(95, 5, 105, 0.45)'; ctx.lineWidth = 3;
+    for (const q of [15, 21]) { ctx.beginPath(); ctx.arc(0, 8, q + 4, Math.PI * 1.12, Math.PI * 1.88); ctx.stroke(); }
+    for (const [x, y, q] of [[-17, -6, 3], [16, -9, 3.4], [3, -19, 2.4], [-9, -17, 2.2]]) circle(x, y, q, '#C6F534');
+  }
+  ctx.strokeStyle = kind.edge; ctx.lineWidth = 1.6; // шов между крыльями
+  line(0, -r, 0, -r * 0.35);
+  ctx.restore();
+  oval(-r * 0.42, -r * 0.58, r * 0.26, r * 0.14, 'rgba(255, 255, 255, 0.45)', -0.6);
+
+  const skin = sick ? '#B9D65A' : kind.skin, fat = p.type === 'stink';
+  if (fat) { circle(-11.5, 8, 7.5, skin); circle(11.5, 8, 7.5, skin); } // надутые щёки
+  oval(0, 4, r * 0.7, r * 0.6, skin);
+  if (fat) { circle(-12, 9, 3, 'rgba(230, 110, 140, 0.5)'); circle(12, 9, 3, 'rgba(230, 110, 140, 0.5)'); }
+
+  const ey = p.armor ? 2.5 : 0.5;
+  ctx.strokeStyle = ink;
+  if (dead) { // глаза крестиками
+    ctx.lineWidth = 2.4;
+    for (const s of [-6, 6]) { line(s - 3.2, ey - 3.2, s + 3.2, ey + 3.2); line(s - 3.2, ey + 3.2, s + 3.2, ey - 3.2); }
+  } else if (p.tired && !sick && !scared) { // устал: веки опущены, язык наружу, пот
+    for (const s of [-6, 6]) { circle(s, ey, 4.7, '#FFF'); circle(s, ey + 1.8, 2.3, ink); ctx.fillStyle = '#E85A4C'; ctx.beginPath(); ctx.arc(s, ey, 4.9, Math.PI, 0); ctx.fill(); }
+    const drop = (gameTime * 0.8) % 1;
+    oval(14, -8 + drop * 12, 2, 3, `rgba(90, 190, 240, ${1 - drop})`);
+  } else if (dazed) { // глаза-спиральки
+    ctx.lineWidth = 1.5;
+    for (const s of [-1, 1]) {
+      circle(s * 6, ey, 5, '#FFF');
+      ctx.beginPath();
+      for (let i = 0; i <= 14; i++) { const a = i * 0.75 + gameTime * 8, q = i * 0.3; ctx.lineTo(s * 6 + Math.cos(a) * q, ey + Math.sin(a) * q); }
+      ctx.stroke();
+    }
+  } else if (blink) {
+    ctx.lineWidth = 2;
+    line(-9, ey, -3, ey); line(3, ey, 9, ey);
+  } else {
+    const [lx, ly] = look || [-1, 0.3], q = scared ? 5.6 : 4.7;
+    for (const s of [-6, 6]) {
+      circle(s, ey, q, '#FFF');
+      circle(s + lx * 1.9, ey + ly * 1.9, scared ? 1.9 : 2.6, ink);
+    }
+    if (!p.armor) {
+      ctx.lineWidth = 2.4;
+      const k = scared ? -1 : 1; // брови: сердитые или испуганные
+      for (const s of [-1, 1]) line(s * 11, ey - 6.4 - k * 1.7, s * 3, ey - 6.4 + k * 1.7);
+    }
+  }
+  if (p.tired && !dead && !sick) {
+    const pant = calmMotion ? 0 : Math.sin(gameTime * 11) * 1.2;
+    oval(0, 10, 5, 3.6, ink); shape('#FF5C86', [[-3, 10], [-3.6, 18 + pant, 0.4, 18.5 + pant], [4, 18 + pant, 3.4, 10]]); outline('#A81F45', 1);
+  } else if (scared || dazed || sick) oval(0, 10.5, 3, 3.4, ink);
+  else if (fat) { ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 11, 2.2, 0, Math.PI * 2); ctx.stroke(); }
+  else { // ухмылка с зубом
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(-6, 10); ctx.quadraticCurveTo(1, 14, 7, 8.5); ctx.stroke();
+    shape('#FFF', [[1, 11.8], [5, 10.6], [3.6, 15]]);
+  }
+  if (winter && mode === 'game' && !dead) drawWarmClothes(p, r);
+  if (p.type === 'helmet') {
+    if (p.armor) drawHelmet(0, -r * 0.3, r / 22);
+    else { // под шлемом лысина с шишкой и пластырем
+      circle(3, -r - 1, 5.5, '#F08A8A'); circle(1.5, -r - 2.5, 1.6, 'rgba(255, 255, 255, 0.6)');
+      ctx.save(); ctx.translate(-8, -r + 5); ctx.rotate(-0.5);
+      ctx.fillStyle = '#FFE3B8'; ctx.fillRect(-6, -2.2, 12, 4.4); ctx.restore();
+    }
+  }
+  ctx.lineCap = 'butt';
+  if (fat && !calmMotion && !sick) for (let i = 0; i < 3; i++) { // запашок
+    const t = (gameTime * 0.5 + i / 3) % 1;
+    ctx.globalAlpha = (1 - t) * 0.5;
+    circle(Math.sin(t * 6 + i * 2) * 5 + (i - 1) * 9, -r - 4 - t * 18, 2.5 + t * 3, '#A9C93F');
+    ctx.globalAlpha = 1;
+  }
+}
+
+// Шлем с рогами, (x, y) - середина нижнего края
+function drawHelmet(x, y, size = 1) {
+  ctx.save();
+  ctx.translate(x, y); ctx.scale(size, size);
+  for (const s of [-1, 1]) {
+    ctx.save(); ctx.scale(s, 1);
+    shape(round(22, -14, 16, '#FFFBEA', '#EBD9AE', '#A98B55'), [[15, -11], [27, -9, 27, -27], [38, -4, 17, -1]]);
+    outline('#6E5630', 1.4);
+    ctx.restore();
+  }
+  shape(round(0, -8, 22, '#F2F5F8', '#9DA9B5', '#5A6672'), [[-20, 0], [-21, -20, -9, -22, 0, -22], [9, -22, 21, -20, 20, 0]]);
+  outline('#37414C', 1.7);
+  ctx.fillStyle = '#C98F2B'; ctx.fillRect(-21.5, -4, 43, 6.5); ctx.strokeStyle = '#6E4A10'; ctx.lineWidth = 1.3; ctx.strokeRect(-21.5, -4, 43, 6.5);
+  ctx.fillStyle = '#C98F2B'; ctx.fillRect(-2.6, -22, 5.2, 18);
+  for (const s of [-16, -8, 8, 16]) circle(s, -0.8, 1.5, '#FFE9AE');
+  ctx.restore();
+}
+
+// ---------- Пухлые буквы ----------
+// Название и заголовки нарисованы линиями, поэтому выглядят одинаково на любом устройстве.
+const GLYPHS = {
+  A: [62, 'M0 100L31 0L62 100M13 68H49'], B: [56, 'M0 0V100H30A27 27 0 0 0 30 46H0M0 0H26A23 23 0 0 1 26 46'], E: [48, 'M48 0H0V100H48M0 49H40'],
+  F: [48, 'M48 0H0V100M0 49H40'], G: [62, 'M58 18C44 -8 0 -8 0 50C0 108 60 108 60 58H36'], I: [0, 'M0 0V100'], L: [44, 'M0 0V100H44'],
+  N: [56, 'M0 100V0L56 100V0'], O: [66, 'M33 0C-11 0 -11 100 33 100C77 100 77 0 33 0Z'], R: [56, 'M0 100V0H28A26 26 0 0 1 28 52H0M28 52L56 100'],
+  S: [54, 'M52 15C42 -6 2 -6 2 25C2 56 54 43 54 74C54 106 8 106 0 83'], T: [60, 'M0 0H60M30 0V100'], U: [56, 'M0 0V66C0 112 56 112 56 66V0'],
+  V: [60, 'M0 0L30 100L60 0'], W: [92, 'M0 0L22 100L46 28L70 100L92 0'], Y: [58, 'M0 0L29 48L58 0M29 48V100'], '!': [0, 'M0 0V58M0 98V100'], ' ': [18, '']
+};
+function bubble(text, colors, extra = '') {
+  let x = 0, id = 'g' + text.replace(/\W/g, '');
+  const at = [], letters = [...text].map((ch, i) => {
+    const [w, d] = GLYPHS[ch], out = d ? `<path transform="translate(${x} ${i % 2 ? 5 : -3}) rotate(${i % 2 ? 2.5 : -2.5} ${w / 2} 50)" d="${d}"/>` : '';
+    at.push(x); x += w + 41;
+    return out;
+  }).join('');
+  const width = x - 41, g = (w, color, dy = 0) => `<g transform="translate(0 ${dy})" stroke="${color}" stroke-width="${w}">${letters}</g>`;
+  return `<svg viewBox="-32 -62 ${width + 64} 208" role="img" aria-label="${text}"><defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" y1="-18" x2="0" y2="118">
+    <stop offset="0" stop-color="${colors[0]}"/><stop offset=".55" stop-color="${colors[1]}"/><stop offset="1" stop-color="${colors[2]}"/></linearGradient></defs>
+    <g fill="none" stroke-linecap="round" stroke-linejoin="round">${g(54, '#FFFDF3', 4)}${typeof extra === 'function' ? extra(at, width) : ''}${g(42, colors[3], 8)}${g(42, colors[3])}${g(29, `url(#${id})`)}
+    <g transform="translate(-5 -6)" stroke="#fff" stroke-opacity=".5" stroke-width="5" stroke-dasharray="30 400" stroke-dashoffset="-6">${letters}</g></g></svg>`;
+}
+const WARM = ['#FFD23F', '#FF7A2F', '#E22B2B', '#6E1414'], VIOLET = ['#F08CFF', '#A347E0', '#5B23A0', '#2A0F4F'], GREEN = ['#D6F25A', '#6CC534', '#2C8A2F', '#123F1B'];
+// Листик над буквой и усики с лапками
+const leafOn = i => at => `<g transform="translate(${at[i]} -22)"><path d="M0 8Q2 -10 10 -18" stroke="#5B3416" stroke-width="8"/><path d="M8 -12C14 -42 44 -44 58 -34C50 -8 28 -2 8 -12Z" fill="#6CC534" stroke="#1F5A1E" stroke-width="6"/></g>`;
+const bugParts = (at, w) => `<g stroke="#2A0F4F" stroke-width="8">${[[0, -1], [1, 1]].map(([i, s]) => { const x = at[1] + 28 + s * 14; return `<path d="M${x} 0Q${x + s * 2} -36 ${x + s * 24} -44"/><circle cx="${x + s * 26}" cy="-45" r="7" fill="#F08CFF" stroke-width="5"/>`; }).join('')}
+  ${[20, 52, 84].map(y => `<path d="M-14 ${y}L-27 ${y + 10}M${w + 14} ${y}L${w + 27} ${y + 10}"/>`).join('')}</g>`;
+
+// Заставка: фрукты слева, жуки справа, между ними меню
+const shelf = (id, x, y, w, h, type) => ({ id, x, y, hw: w / 2, hh: h / 2, a: 0, type, hp: 1, maxHp: 1 });
+const SHELF_Y = [GROUND_Y, GROUND_Y - 152, GROUND_Y - 304];
+const SHELVES = [];
+for (const [x, type, post] of [[128, 'wood', 'wood'], [1152, 'stone', 'brick']]) for (const row of [1, 2]) {
+  for (const s of [-1, 1]) SHELVES.push(shelf(SHELVES.length * 3 + 4, x + s * 118, SHELF_Y[row] + 85, 18, 134, post));
+  SHELVES.push(shelf(SHELVES.length * 3 + 4, x, SHELF_Y[row] + 9, 276, 18, type));
+}
+function drawMenuScene() {
+  ctx.save(); // лучи за названием
+  ctx.beginPath(); ctx.rect(-3000, -3000, 8000, 3000 + GROUND_Y); ctx.clip();
+  ctx.translate(WORLD_W / 2, 210);
+  ctx.rotate(calmMotion ? 0 : gameTime * 0.04);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.13)';
+  for (let i = 0; i < 14; i++) { ctx.rotate(Math.PI / 7); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-120, -1300); ctx.lineTo(120, -1300); ctx.fill(); }
+  ctx.restore();
+  SHELVES.forEach(drawBlock);
+  ['lemon', 'banana', 'apple', 'melon', 'peas', 'coco'].forEach((type, i) => {
+    const row = i >> 1, r = { lemon: 17, banana: 16, apple: 16, melon: 19, peas: 21, coco: 18 }[type] * 2.6, up = calmMotion ? 0 : Math.max(0, Math.sin(gameTime * 2.2 + i * 1.7) - 0.55) * 60;
+    mood = up > 8 ? 'fly' : 'smile';
+    drawFruit(type, i % 2 ? 192 : 64, SHELF_Y[row] - r - up, 0, 2.4);
+  });
+  [['stink', 1088, 0], ['plain', 1216, 0], ['helmet', 1090, 1], ['plain', 1214, 1], ['flyer', 1152, 2]].forEach(([type, x, row], i) => {
+    const air = type === 'flyer', size = air ? 2.9 : 2.35;
+    ctx.save();
+    ctx.translate(x + (air && !calmMotion ? Math.sin(gameTime * 1.3) * 22 : 0), SHELF_Y[row] - BUGS[type].r * size - (air ? 24 + (calmMotion ? 0 : Math.sin(gameTime * 2.6) * 12) : 0));
+    ctx.scale(size, size);
+    if (!calmMotion) ctx.rotate(Math.sin(gameTime * 1.8 + i * 2) * 0.06);
+    drawBugBody({ type, armor: type === 'helmet', fly: air, id: i + 2 }, { look: [-1, 0.1], blink: (gameTime * 0.6 + i * 0.8) % 3 < 0.1 });
+    ctx.restore();
+  });
+}
+
+function drawBanner() {
+  if (!banner) return;
+  const k = Math.min(1, banner.life / 0.4, (4 - banner.life) / 0.3 + 0.01), y = 250, s = Math.max(1, 15 / (21 * scale)); // на телефоне крупнее
+  ctx.save();
+  ctx.globalAlpha = Math.max(0, k);
+  ctx.translate(WORLD_W / 2, y);
+  ctx.scale(s, s);
+  ctx.font = 'bold 28px ui-rounded, "Arial Rounded MT Bold", Arial, sans-serif';
+  const who = FRUITS[banner.type] || BUGS[banner.type] || /birds|fat|crate/.test(banner.type), a = ctx.measureText(banner.text).width;
+  ctx.font = '21px ui-rounded, "Arial Rounded MT Bold", Arial, sans-serif';
+  const w = Math.max(a, ctx.measureText(banner.about).width) + (who ? 146 : 60), left = -w / 2;
+  ctx.fillStyle = 'rgba(255, 248, 228, 0.86)'; ctx.beginPath(); ctx.roundRect(left, -52, w, 98, 24); ctx.fill();
+  if (who) {
+    ctx.save();
+    ctx.translate(left + 56, banner.type === 'helmet' ? 4 : 0); ctx.scale(1.5, 1.5);
+    if (banner.type === 'birds' || banner.type === 'fat') { const k = banner.type === 'fat' ? 0.5 : 0.95; ctx.scale(k, k); drawBird(0, 0, 1, banner.type === 'fat', Math.sin(gameTime * 12), false); } else if (banner.type === 'crate') drawBlock({ ...makeBox(0, 6, 34, 32, 'crate'), id: 3 }); else
+    if (FRUITS[banner.type]) { mood = 'smile'; eyesShut = false; paintFruit(banner.type); } else drawBugBody({ type: banner.type, armor: banner.type === 'helmet', id: 1 }, {});
+    ctx.restore();
+  }
+  ctx.textAlign = 'left';
+  const tx = left + (who ? 120 : 30);
+  ctx.fillStyle = '#3F7D2E'; ctx.font = 'bold 28px ui-rounded, "Arial Rounded MT Bold", Arial, sans-serif'; ctx.fillText(banner.text, tx, -6);
+  ctx.fillStyle = '#4A2C17'; ctx.font = '21px ui-rounded, "Arial Rounded MT Bold", Arial, sans-serif'; ctx.fillText(banner.about, tx, 24);
+  ctx.restore();
+}
+
+function line(x1, y1, x2, y2) {
+  ctx.beginPath();
+  ctx.moveTo(x1, y1);
+  ctx.lineTo(x2, y2);
+  ctx.stroke();
+}
+
+// Пунктир: начало полёта с учётом ветра. Дальше нужно прикинуть самому.
+function drawAim() {
+  if (Math.hypot(pull.x, pull.y) < MIN_PULL) return;
+  let x = SLING_X + pull.x, y = SLING_Y + pull.y, vx = -pull.x * SHOT_SPEED, vy = -pull.y * SHOT_SPEED;
+  const h = STEP / SUBSTEPS, dots = 11, every = 20;
+  for (let i = 1; i <= dots * every; i++) {
+    vy += GRAVITY * h;
+    vx = vx * (1 - AIR * h) + wind * h;
+    x += vx * h; y += vy * h;
+    if (y > GROUND_Y - 10) return;
+    if (i % every) continue;
+    const k = 1 - i / every / (dots + 2);
+    ctx.globalAlpha = 0.35 + k * 0.65;
+    circle(x, y, 4.5 + k * 3.5, 'rgba(30, 40, 60, 0.6)');
+    circle(x, y, 3 + k * 3, '#FFF');
+    ctx.globalAlpha = 1;
+  }
+}
+
+function drawWind() {
+  if (!wind) return;
+  const viewW = viewR - viewL + 200, power = Math.round(Math.abs(wind) / 130), move = calmMotion ? 0 : gameTime * wind * 1.4;
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.4)';
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 12; i++) {
+    const x = viewL - 100 + ((noise(i + 40) * viewW + move * (0.7 + noise(i) * 0.6)) % viewW + viewW) % viewW;
+    const y = 190 + noise(i + 60) * 330, l = Math.sign(wind) * (30 + power * 16);
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.quadraticCurveTo(x + l / 2, y - 7, x + l, y);
+    ctx.stroke();
+  }
+  ctx.lineCap = 'butt';
+  const arrows = (wind > 0 ? '→' : '←').repeat(power);
+  label(wind > 0 ? `Wind ${arrows}` : `${arrows} Wind`, WORLD_W / 2, 175, 24, 'soft');
+}
+
+function drawSling() {
+  ctx.lineCap = 'round';
+  for (const [color, width, dx] of [['#4F3018', 13, 0], ['#8A5A30', 8, -1], ['#B07C48', 2.5, -2.5]]) { // ветка с корой
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    line(SLING_X + dx, GROUND_Y, SLING_X + dx, SLING_Y + 30);
+    line(SLING_X + dx, SLING_Y + 30, SLING_X - 25 + dx, SLING_Y - 10);
+    line(SLING_X + dx, SLING_Y + 30, SLING_X + 25 + dx, SLING_Y - 10);
+  }
+  ctx.lineCap = 'butt';
+  if (!isDragging) {
+    if (canShoot()) { // фруктова ждёт в рогатке
+      const type = nextType();
+      mood = 'smile';
+      drawFruit(type, SLING_X, SLING_Y);
+      label(`${FRUITS[type].name}: ${FRUITS[type].about}`, SLING_X + 20, SLING_Y - 55, 20);
+    }
+    return;
+  }
+  drawAim();
+  const power = Math.hypot(pull.x, pull.y) / SLING_RANGE, bx = SLING_X + pull.x, by = SLING_Y + pull.y;
+  ctx.strokeStyle = `hsl(${120 * (1 - power)}, 100%, 48%)`; // зелёный - жёлтый - красный
+  ctx.lineWidth = 4 + power * 4;
+  line(SLING_X - 22, SLING_Y - 5, bx, by);
+  line(SLING_X + 22, SLING_Y - 5, bx, by);
+  mood = 'strain';
+  drawFruit(nextType(), bx, by, Math.atan2(-pull.y, Math.max(1, -pull.x)) * 0.8);
+}
+
+function draw() {
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const jolt = shake * scale, jx = Math.sin(gameTime * 91) * jolt, jy = Math.cos(gameTime * 77) * jolt, m = shake ? 14 : 0;
+  ctx.drawImage(getBackdrop(), jx - m, jy - m, W + m * 2, H + m * 2); // запас по краям, чтобы при тряске не было щелей
+  ctx.save();
+  ctx.translate(offX + jx, offY + jy);
+  ctx.scale(scale, scale);
+  const viewW = viewR - viewL;
+  ctx.fillStyle = `rgba(255, 255, 255, ${theme().cloud})`;
+  if (mode !== 'menu') for (let i = 0; i < 6; i++) {
+    const size = 0.6 + noise(i + 3) * 0.7, y = 70 + noise(i + 30) * 170;
+    const x = viewL + (i * 290 + gameTime * (6 + size * 8)) % (viewW + 260) - 130;
+    ctx.beginPath();
+    for (const [dx, dy, q] of [[-38, 4, 20], [-14, -8, 28], [16, -4, 25], [40, 6, 17]]) {
+      ctx.moveTo(x + (dx + q) * size, y + dy * size);
+      ctx.arc(x + dx * size, y + dy * size, q * size, 0, Math.PI * 2);
+    }
+    ctx.rect(x - 40 * size, y + 2 * size, 82 * size, 21 * size);
+    ctx.fill();
+  }
+
+  if (mode === 'menu') { drawMenuScene(); ctx.restore(); return; }
+  drawWind();
+  drawQueue();
+  drawSling();
+  for (const b of bodies) if (b.kind === 'block') drawBlock(b);
+  if (winter) { for (const b of bodies) if (b.snow) drawSnow(b); drawIcicles(); }
+  for (const b of bodies) if (b.kind === 'bug') drawBug(b);
+  for (const b of bodies) if (b.kind === 'helmet') {
+    ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.a); drawHelmet(0, 7, 0.95); ctx.restore();
+  }
+  for (const b of bodies) if (b.kind === 'fruit') {
+    if (!b.sleep) b.trail.forEach((t, i) => {
+      const k = i / b.trail.length;
+      circle(t.x, t.y, b.r * k, `rgba(${FRUITS[b.type].trail}, ${k * 0.3})`);
+    });
+    drawFruit(b.type, b.x, b.y, b.tilt, 1, b);
+  }
+  drawBirds();
+  clouds.forEach(drawCloud);
+  booms.forEach(drawBoom);
+  for (const p of particles) {
+    ctx.globalAlpha = Math.min(1, p.life / 40);
+    if (p.ring) { // ударная волна
+      ctx.strokeStyle = p.color;
+      ctx.lineWidth = 3 + p.life / 2;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.radius * (1 - p.life / p.max), 0, Math.PI * 2);
+      ctx.stroke();
+    } else if (p.spark) {
+      ctx.strokeStyle = p.color; ctx.lineWidth = 3; ctx.lineCap = 'round';
+      line(p.x, p.y, p.x - p.vx * 2.2, p.y - p.vy * 2.2); ctx.lineCap = 'butt';
+    } else if (p.points) { // обломок
+      if (p.burn && p.life > 25) for (let i = 0; i < 3; i++) oval(p.x, p.y - 7 + i * 2.5, 8 - i * 2.2, 13 - i * 3.4 + Math.sin(gameTime * 30 + p.spin * 99) * 2, ['rgba(232, 64, 26, 0.85)', '#FF9A1E', '#FFE27A'][i]);
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.a);
+      shape(p.color, p.points);
+      ctx.restore();
+    } else if (p.dust) {
+      ctx.globalAlpha = 0.45 * p.life / p.max;
+      circle(p.x, p.y, p.size * (2 - p.life / p.max), '#E8DCC8');
+    } else if (p.isConfetti) {
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.life * 0.2);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size);
+      ctx.restore();
+    } else circle(p.x, p.y, p.size, p.color);
+  }
+  if (winter) drawSnowfall();
+  for (const p of popups) {
+    ctx.globalAlpha = Math.min(1, p.life / 20);
+    label(p.text, p.x, p.y, p.big ? 26 : 18, p.big ? 'big' : true);
+  }
+  ctx.globalAlpha = 1;
+  drawBanner();
+  if (readyFruit() && level < 4) label('Tap the screen!', WORLD_W / 2, 130, 28);
+  ctx.restore();
+}
+
+// ---------- Управление ----------
+// Можно тянуть саму фрукт или вести пальцем в любом месте экрана.
+function toWorld(e) { return { x: (e.clientX - offX) / scale, y: (e.clientY - offY) / scale }; }
+
+function startDrag(e) {
+  if (mode !== 'game') return;
+  initAudio();
+  const flying = readyFruit();
+  if (flying) { useAbility(flying); return; } // касание в полёте
+  if (!canShoot()) return;
+  const p = toWorld(e);
+  const near = Math.hypot(p.x - SLING_X, p.y - SLING_Y) < 60;
+  grab = near ? { x: SLING_X, y: SLING_Y } : p;
+  isDragging = true;
+  moveDrag(e);
+}
+
+function moveDrag(e) {
+  if (!isDragging) return;
+  const p = toWorld(e), dx = p.x - grab.x, dy = p.y - grab.y;
+  const k = Math.min(1, SLING_RANGE / (Math.hypot(dx, dy) || 1));
+  pull = { x: dx * k, y: Math.min(dy * k, GROUND_Y - SLING_Y - 16) };
+}
+
+function endDrag() {
+  if (!isDragging) return;
+  isDragging = false;
+  if (Math.hypot(pull.x, pull.y) >= MIN_PULL) launchFruit(pull.x, pull.y);
+}
+
+canvas.addEventListener('mousedown', startDrag);
+window.addEventListener('mousemove', moveDrag);
+window.addEventListener('mouseup', endDrag);
+canvas.addEventListener('touchstart', e => { e.preventDefault(); startDrag(e.touches[0]); }, { passive: false });
+canvas.addEventListener('touchmove', e => { e.preventDefault(); moveDrag(e.touches[0]); }, { passive: false });
+canvas.addEventListener('touchend', e => { e.preventDefault(); endDrag(); }, { passive: false });
+canvas.addEventListener('touchcancel', () => { isDragging = false; });
+
+el('logo').innerHTML = bubble('FRUITS', WARM, leafOn(3)) + '<i>vs</i>' + bubble('BUGS', VIOLET, bugParts);
+
+// ---------- Запуск ----------
+let lastTime = 0, spare = 0;
+function gameLoop(now) {
+  spare += Math.min(0.1, (now - lastTime) / 1000 || 0);
+  lastTime = now;
+  while (spare >= STEP) { updateGame(); spare -= STEP; }
+  draw();
+  requestAnimationFrame(gameLoop);
+}
+
+records = { ...records, ...recall(RECORD_KEY) };
+seen = recall(SEEN_KEY) || [];
+toggleSound(recall(SOUND_KEY) !== false);
+run = newRun();
+openMenu();
+requestAnimationFrame(gameLoop);
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {}); // хранит игру в телефоне для игры без интернета
+</script>
+</body>
+</html>
