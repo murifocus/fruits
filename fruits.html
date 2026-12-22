@@ -51,7 +51,9 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; -webkit-tap-
   box-shadow: 0 2px 8px rgba(40, 20, 5, 0.2);
 }
 .stat span { color: #B32A14; }
-#menuButton { position: fixed; z-index: 30; top: calc(10px + env(safe-area-inset-top, 0px)); left: calc(12px + env(safe-area-inset-left, 0px)); min-width: 44px; height: 40px; }
+#menuButton { position: fixed; z-index: 30; top: calc(10px + env(safe-area-inset-top, 0px)); left: calc(12px + env(safe-area-inset-left, 0px)); width: 40px; height: 40px; padding: 0; border-radius: 50%; display: grid; place-items: center; }
+#menuButton svg { width: 22px; height: 22px; }
+.coin { display: inline-block; width: 1em; height: 1em; vertical-align: -0.14em; margin-right: 0.3em; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Ccircle cx='10' cy='10' r='9' fill='%23F2B511' stroke='%23A8700A' stroke-width='1.6'/%3E%3Ccircle cx='10' cy='10' r='6.2' fill='%23FFD84A' stroke='%23D99A0E' stroke-width='1'/%3E%3Cpath d='M10 6.4l1.06 2.15 2.37.35-1.71 1.67.4 2.36L10 11.8l-2.12 1.12.4-2.36-1.71-1.67 2.37-.35z' fill='%23D99A0E'/%3E%3C/svg%3E") center / contain no-repeat; }
 @media (max-height: 480px), (max-width: 600px) {
   .stat { font-size: 13px; padding: 4px 10px; }
   #ui { gap: 6px; }
@@ -140,15 +142,32 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; -webkit-tap-
 }
 @media (orientation: portrait) { #menu { justify-content: flex-start; padding-top: 9vh; } .logo svg { height: min(16vh, 25vw); } #teams { grid-template-columns: 1fr; max-height: 72vh; } .vs { justify-self: center; margin: -18px 0; } }
 @media (prefers-reduced-motion: reduce) { #overlaySlices svg { animation: none; } }
+/* Магазин фруктов */
+#shop { background: rgba(38, 24, 14, 0.55); }
+#shop .card { padding: 14px 20px 16px; gap: 10px; background: rgba(255, 248, 228, 0.97); }
+#shopHead { display: flex; align-items: center; gap: 16px; font-size: 22px; font-weight: 900; color: #3A2213; }
+#shopWallet { background: #FFE9A8; border-radius: 14px; padding: 4px 12px; font-size: 19px; }
+#shopList { display: grid; grid-template-columns: repeat(4, 104px); gap: 8px; }
+.ware { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; background: #F6E7C4; border-radius: 16px; padding: 6px 4px 8px; color: #3A2213; font-size: 13px; font-weight: 800; }
+.ware.vip { background: #FFE58A; box-shadow: inset 0 0 0 3px #E0A912; }
+.ware canvas { width: 56px; height: 56px; }
+.ware button { border-radius: 12px; font-weight: 900; font-size: 15px; padding: 4px 10px; min-width: 70px; background: #3FA34D; color: #FFF; box-shadow: 0 3px 0 #2A7A36; }
+.ware button:disabled { background: #BDB6A6; box-shadow: 0 3px 0 #9A9384; cursor: default; }
+.ware button:not(:disabled):active { transform: translateY(2px); box-shadow: 0 1px 0 #2A7A36; }
+.ware i { position: absolute; top: 4px; right: 6px; font-style: normal; background: #D9401F; color: #FFF; border-radius: 10px; padding: 1px 7px; font-size: 14px; }
+#shop .row { align-items: center; }
+@media (max-height: 480px) { #shopList { grid-template-columns: repeat(7, 92px); } .ware canvas { width: 48px; height: 48px; } #shopHead { font-size: 19px; } }
+@media (orientation: portrait) { #shopList { grid-template-columns: repeat(3, 96px); } }
 </style>
 </head>
 <body>
 <canvas id="canvas"></canvas>
-<button id="menuButton" onclick="openMenu()" hidden>Menu</button>
+<button id="menuButton" onclick="openMenu()" aria-label="Menu" hidden><svg viewBox="0 0 24 24"><path d="M4 6.5h16M4 12h16M4 17.5h16" stroke="#3A2213" stroke-width="2.6" stroke-linecap="round" fill="none"/></svg></button>
 <div id="ui" hidden>
   <div class="stat">Level <span id="level">1</span></div>
   <div class="stat">Score <span id="score">0</span></div>
   <div class="stat">Fruits <span id="fruits">3</span></div>
+  <div class="stat"><b class="coin"></b><span id="coins">0</span></div>
 </div>
 <div id="menu" class="screen">
   <h1 id="logo" class="logo" aria-label="Fruits vs Bugs"></h1>
@@ -176,7 +195,18 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; -webkit-tap-
     <div id="overlayPoints"><span id="overlayScore"></span><span id="ribbon">New record!</span></div>
     <p id="overlayText"></p>
     <button id="overlayButton" class="main" onclick="nextLevel()">Next level</button>
-    <button id="otherButton" class="side" onclick="otherLevel()">Another level</button>
+    <button id="buyButton" class="side" onclick="openShop()">Buy fruit &nbsp;<b class="coin"></b><span id="buyCoins">0</span></button>
+  </div>
+</div>
+<div id="shop" class="screen" hidden>
+  <div class="card">
+    <div id="shopHead">Buy fruit <span id="shopWallet"></span></div>
+    <div id="shopList"></div>
+    <div class="row">
+      <button id="shopBack" class="side" onclick="closeShop()">Back</button>
+      <button id="shopPlay" class="main" onclick="useBought()">Play</button>
+      <button id="shopOther" class="side" onclick="otherLevel()">Another level</button>
+    </div>
   </div>
 </div>
 <script>
@@ -754,7 +784,7 @@ function newRun() {
   do order = shuffle(NOVELTIES.filter(n => n !== start));
   while (order.slice(0, 2).some(n => n === 'crate' || n === 'wind') || !FRUITS[order[0]] ||
          order.indexOf('flyer') < 2 || order.indexOf('fat') < 4 || order.indexOf('fat') < order.indexOf('birds')); // трудное не на первых уровнях
-  return { start, order, winter: rint(5, 7) };
+  return { start, order, winter: rint(5, 7), cuke: rint(6, 8) };
 }
 function isOpen(name, lvl) {
   return name === 'lemon' || name === 'plain' || name === run.start || run.order.indexOf(name) >= 0 && run.order.indexOf(name) <= lvl - 2;
@@ -945,6 +975,7 @@ function planLevel(lvl) {
   const effort = plan.bugs.reduce((sum, b) => sum + (b.type === 'helmet' ? 1.1 : b.type === 'flyer' ? 0.95 : 0.6), 0);
   // Запас фруктов с уровнями тает: с 9-го промахиваться почти нельзя
   plan.fruits = lvl === 1 ? 3 : Math.max(4, Math.ceil(effort * Math.max(0.74, 1 - 0.035 * (lvl - 2))) + (lvl < 9 ? 1 : 0));
+  plan.coins = placeCoins(plan, lvl);
   return plan;
 }
 
@@ -954,6 +985,7 @@ function buildLevel(plan) {
   spawns = [];
   clouds = [];
   booms = [];
+  seeds = [];
   openSky(plan.birds || []);
   bodies = [
     ...plan.blocks.map(b => makeBox(b.x, b.y, b.w, b.h, b.type)),
@@ -1300,13 +1332,50 @@ const FRUITS = {
       shape('#6B4A1C', [[26, -11], [27, -15, 21, -16]]);
       eye(-4, -2, 4.3); eye(5.5, -2, 4);
       mouth(1, 6, 3.8);
+    } },
+  cucumber: { name: 'Crazy Cucumber', about: 'bounces and shoots seeds', shop: true, r: 16, m: 4.4, keep: 0.5, trail: '79, 174, 58', juice: ['#4FAE3A', '#9BE06A', '#2C7A2A'],
+    draw() {
+      const L = 28, top = [], bot = []; // слегка изогнут: концы выше середины
+      for (let i = 0; i <= 40; i++) {
+        const x = -L + 2 * L * i / 40, u = x / L, c = -3.5 * u * u + 1.5, t = 10.5 * Math.sqrt(Math.max(0, 1 - Math.pow(Math.abs(u), 3)));
+        top.push([x, c - t]); bot.push([x, c + t]);
+      }
+      ctx.beginPath(); ctx.moveTo(...top[0]);
+      for (const p of top.slice(1)) ctx.lineTo(...p);
+      for (const p of bot.reverse()) ctx.lineTo(...p);
+      ctx.closePath();
+      ctx.fillStyle = round(0, 0, 28, '#9BE06A', '#4FAE3A', '#2C7A2A'); ctx.fill();
+      outline('#1F5A1E', 1.7);
+      ctx.save(); ctx.clip();
+      ctx.strokeStyle = 'rgba(200, 240, 160, 0.35)'; ctx.lineWidth = 1.6; // полоски
+      for (const k of [-4.5, 4]) { ctx.beginPath(); for (let x = -L; x <= L; x += 2) { const u = x / L; ctx[x === -L ? 'moveTo' : 'lineTo'](x, -3.5 * u * u + 1.5 + k * Math.sqrt(Math.max(0, 1 - u * u))); } ctx.stroke(); }
+      ctx.restore();
+      for (const [x, y] of [[-20, -3], [-14, 4], [-8, -6], [-3, 7], [5, 9], [14, 5], [20, -2], [16, -6], [-19, 5], [10, -8], [22, 3]]) { // пупырышки
+        circle(x, y, 1.3, 'rgba(25, 80, 25, 0.75)'); circle(x - 0.4, y - 0.4, 0.45, 'rgba(220, 255, 190, 0.6)');
+      }
+      ctx.strokeStyle = '#6B5A1C'; ctx.lineWidth = 2.6; ctx.lineCap = 'round'; // хвостик
+      ctx.beginPath(); ctx.moveTo(-27, -1); ctx.quadraticCurveTo(-32, -2, -32, -7); ctx.stroke(); ctx.lineCap = 'butt';
+      oval(-12, -8, 6, 2.2, 'rgba(255, 255, 255, 0.4)', -0.15);
+      if (eyesShut) { eye(-3, -3, 5.6); eye(9, -4, 4); } else { // бешеные глаза: разные, смотрят в разные стороны
+        circle(-3, -3, 5.6, '#FFF'); circle(-5, -4.5, 2.6, '#1E1E2E'); circle(-4.3, -5.3, 0.9, '#FFF');
+        circle(9, -4, 4, '#FFF'); circle(10.8, -2.4, 2, '#1E1E2E'); circle(11.3, -3, 0.7, '#FFF');
+      }
+      ctx.strokeStyle = '#1F3A16'; ctx.lineWidth = 1.8; ctx.lineCap = 'round'; // брови
+      line(-9, -11, 1, -8.5); line(6, -10, 13, -11.5); ctx.lineCap = 'butt';
+      shape('#4A1620', [[-4, 4], [3, 6.5, 11, 3], [9, 11, 3, 11.5], [-2, 11, -4, 4]]); // улыбка с зубами
+      ctx.save(); ctx.beginPath(); ctx.moveTo(-4, 4); ctx.quadraticCurveTo(3, 6.5, 11, 3); ctx.quadraticCurveTo(9, 11, 3, 11.5); ctx.quadraticCurveTo(-2, 11, -4, 4); ctx.clip();
+      ctx.fillStyle = '#FFF'; ctx.fillRect(-5, 2, 17, 4.6);
+      ctx.strokeStyle = '#4A1620'; ctx.lineWidth = 0.9; for (const x of [0, 3.5, 7]) line(x, 2, x, 6.6);
+      ctx.restore();
     } }
 };
-const BLAST_R = 155, BANANA_HOPS = 4;
+
+const BLAST_R = 155, BANANA_HOPS = 4, CUCUMBER_HOPS = 3, SEEDS = 5;
+const HOPPERS = { banana: BANANA_HOPS, cucumber: CUCUMBER_HOPS }; // кто скачет после ударов
 
 // Очередь фруктов на уровень. Новый фрукт на своём первом уровне идёт первым.
 function makeQueue(lvl, count) {
-  const open = Object.keys(FRUITS).filter(k => k !== 'pea' && isOpen(k, lvl));
+  const open = Object.keys(FRUITS).filter(k => k !== 'pea' && !FRUITS[k].shop && isOpen(k, lvl));
   const queue = [];
   while (queue.length < count) queue.push(pick(open.filter(k => k !== queue[queue.length - 1])));
   if (FRUITS[freshOn(lvl)]) queue[0] = freshOn(lvl);
@@ -1315,7 +1384,7 @@ function makeQueue(lvl, count) {
 
 function makeFruit(type, x, y, vx, vy) {
   const b = makeCircle('fruit', x, y, FRUITS[type].r, FRUITS[type].m);
-  Object.assign(b, { type, vx, vy, trail: [], tilt: 0, age: 0, touched: false, used: !FRUITS[type].tap, hops: type === 'banana' ? BANANA_HOPS : 0, hopAt: 0 });
+  Object.assign(b, { type, vx, vy, trail: [], tilt: 0, age: 0, touched: false, used: !FRUITS[type].tap, hops: HOPPERS[type] || 0, hopAt: 0 });
   wake(b);
   bodies.push(b);
   return b;
@@ -1385,8 +1454,92 @@ function hopBanana(b) {
   const v = Math.max(620, Math.min(1250, Math.hypot(b.vx, b.vy) * 1.5)), a = -rnd(0.35, 2.5);
   b.vx = Math.cos(a) * v; b.vy = Math.sin(a) * v;
   b.turn = (Math.random() < 0.5 ? -1 : 1) * rnd(8, 16);
+  if (b.type === 'cucumber') { shootSeeds(b); return; }
   burst(b, 5, 5, 1, 18, '#FFE36A', 1.5);
   playBoing();
+}
+
+// Семечки огурца: летят веером, бьют только жука, в которого попали прямо
+let seeds = [];
+function shootSeeds(b) {
+  for (let i = 0; i < SEEDS; i++) {
+    const a = -Math.PI / 2 + (i - (SEEDS - 1) / 2) * 0.5 + rnd(-0.15, 0.15), v = rnd(650, 950);
+    seeds.push({ x: b.x, y: b.y, vx: Math.cos(a) * v + b.vx * 0.2, vy: Math.sin(a) * v, life: 1.4 });
+  }
+  burst(b, 6, 5, 1, 16, '#9BE06A', 1.5);
+  playBoing(); playSplit();
+}
+function insideBox(o, x, y) {
+  const dx = x - o.x, dy = y - o.y, c = Math.cos(o.a), s = Math.sin(o.a);
+  return Math.abs(dx * c + dy * s) < o.hw && Math.abs(-dx * s + dy * c) < o.hh;
+}
+function moveSeeds(h) {
+  for (const q of seeds) {
+    q.vy += GRAVITY * 0.6 * h; q.x += q.vx * h; q.y += q.vy * h; q.life -= h;
+    if (q.y > GROUND_Y || q.x < viewL - 40 || q.x > viewR + 40) { q.life = 0; continue; }
+    for (const o of bodies) {
+      if (o.dead) continue;
+      if (o.kind === 'bug' && Math.hypot(o.x - q.x, o.y - q.y) < o.r + 4) { hit(o, 400, { kind: 'fruit', vx: q.vx, vy: q.vy }, q); q.life = 0; break; }
+      if (o.kind === 'block' && insideBox(o, q.x, q.y)) { q.life = 0; break; }
+    }
+  }
+  seeds = seeds.filter(q => q.life > 0);
+}
+function drawSeeds() {
+  for (const q of seeds) {
+    ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(Math.atan2(q.vy, q.vx)); ctx.scale(1.7, 1.7);
+    ctx.strokeStyle = 'rgba(120, 80, 30, 0.35)'; ctx.lineWidth = 2; ctx.lineCap = 'round'; line(-9, 0, -4, 0); ctx.lineCap = 'butt';
+    shape('#5A3A16', [[-4, 0], [-1, -3, 4, -2.4], [6, 0], [4, 2.4, -1, 3]]); outline('#2E1C08', 0.8);
+    ctx.restore();
+  }
+}
+
+// ---------- Монетки ----------
+const PRICES = { lemon: 2, banana: 3, apple: 3, peas: 3, coco: 4, melon: 6, cucumber: 10 };
+const COIN_R = 18;
+let coins = 0, coinsHere = [], cart = [], extra = 0;
+function placeCoins(plan, lvl) {
+  const roll = Math.random(), n = lvl < 2 ? 0 : roll < 0.4 ? 0 : roll < 0.85 ? 1 : 2, list = [];
+  for (let t = 0; t < 60 && list.length < n; t++) {
+    const x = rnd(470, 1180), y = rnd(GROUND_Y - 380, GROUND_Y - 110);
+    if (plan.blocks.some(b => Math.abs(b.x - x) < b.w / 2 + 34 && Math.abs(b.y - y) < b.h / 2 + 34)) continue;
+    if (plan.bugs.some(b => Math.hypot(b.x - x, b.y - y) < 60)) continue;
+    if (list.some(c => Math.hypot(c.x - x, c.y - y) < 160)) continue;
+    list.push({ x: Math.round(x), y: Math.round(y) });
+  }
+  return list;
+}
+function pickCoins(h) {
+  for (const c of coinsHere) if (!c.ref.got) for (const b of bodies) {
+    if (b.kind !== 'fruit' || Math.hypot(b.x - c.x, b.y - c.y) > b.r + COIN_R) continue;
+    c.ref.got = true;
+    coins++;
+    popups.push({ text: '+1 coin', x: c.x, y: c.y - 20, life: 60 });
+    for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; particles.push({ x: c.x, y: c.y, vx: Math.cos(a) * 3, vy: Math.sin(a) * 3 - 1, life: 26, max: 26, spark: true, color: '#FFD84A' }); }
+    if (ready('coin')) { chime(1319, 0, 0.16); chime(1760, 0.08, 0.14); }
+    if (gameWon) saveProgress(level + 1, score, null); else saveProgress();
+    updateUI();
+    break;
+  }
+  coinsHere = coinsHere.filter(c => !c.ref.got);
+}
+function drawCoins() {
+  coinsHere.forEach((c, i) => {
+    // плоская монета: слегка поворачивается, сбоку видно ребро
+    const turn = calmMotion ? 0 : Math.sin(gameTime * 2.2 + i * 1.3), k = 1 - Math.abs(turn) * 0.45, y = c.y + (calmMotion ? 0 : Math.sin(gameTime * 2 + i) * 4);
+    ctx.save(); ctx.translate(c.x, y);
+    oval(0, 0, COIN_R * k + 2.5 + Math.abs(turn) * 3, COIN_R + 2.5, 'rgba(255, 253, 243, 0.85)');
+    oval(turn * 3, 0, COIN_R * k, COIN_R, '#A8700A'); // ребро
+    ctx.scale(k, 1);
+    circle(0, 0, COIN_R, '#F2B511');
+    ctx.strokeStyle = '#A8700A'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 0, COIN_R - 1, 0, Math.PI * 2); ctx.stroke();
+    circle(0, 0, COIN_R * 0.68, '#FFD84A');
+    ctx.strokeStyle = '#D99A0E'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(0, 0, COIN_R * 0.68, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = '#D99A0E'; ctx.beginPath(); // звёздочка
+    for (let j = 0; j < 10; j++) { const a = -Math.PI / 2 + j * Math.PI / 5, r = j % 2 ? COIN_R * 0.18 : COIN_R * 0.42; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+    ctx.fill();
+    ctx.restore();
+  });
 }
 
 // ---------- Жуки ----------
@@ -1847,6 +2000,7 @@ let scoreAtLevelStart = 0;
 let levelPlan = null;         // план уровня: нужен, чтобы повторить тот же самый
 let run = null;               // порядок новинок этой игры
 let fruitsLeft = 0;
+let queue = [], total = 0;     // фрукты этой попытки вместе с докупленными
 let isDragging = false;
 let pull = { x: 0, y: 0 };    // натяжение относительно рогатки
 let grab = { x: 0, y: 0 };
@@ -1854,11 +2008,14 @@ let gameWon = false;
 let levelOver = false;
 let cooldown = 0;             // сколько ждать до следующего выстрела
 let sinceShot = 0;
+let stillFor = 0;             // сколько секунд ни один фрукт не движется
 let overlayDelay = -1;
 let banner = null;            // объявление новинки в начале уровня
 
 const SAVE_KEY = 'fruitsProgress1', RECORD_KEY = 'fruitsRecords1', SEEN_KEY = 'fruitsSeen1', SOUND_KEY = 'fruitsSound1';
 let slices = 0, streak = 0;   // дольки за всю игру и серия побед подряд
+let cukeStreak = 0;           // победы подряд к бесплатному огурцу; после огурца счёт с нуля
+const CUKE_WINS = 5;
 let records = { score: 0, streak: 0 }, seen = [];
 const el = id => document.getElementById(id);
 
@@ -1870,25 +2027,36 @@ function recall(key) {
 }
 
 function saveProgress(nextLevel = level, points = scoreAtLevelStart, plan = levelPlan) {
-  store(SAVE_KEY, { level: nextLevel, score: points, plan, slices, streak, run });
+  store(SAVE_KEY, { level: nextLevel, score: points, plan, slices, streak, run, coins, cukeStreak });
 }
 
 function newGame() { // рекорды и знакомства остаются
   level = 1;
-  score = scoreAtLevelStart = slices = streak = 0;
+  score = scoreAtLevelStart = slices = streak = coins = cukeStreak = 0;
   levelPlan = null;
   run = newRun();
 }
 
 function initLevel() {
   if (!levelPlan) levelPlan = generateLevel(level);
-  if (!levelPlan.queue) levelPlan.queue = makeQueue(level, levelPlan.fruits);
+  if (!levelPlan.queue) {
+    levelPlan.queue = makeQueue(level, levelPlan.fruits);
+    if (level >= run.cuke && !run.cukeShown) { levelPlan.bonus = 'intro'; run.cukeShown = true; cukeStreak = 0; }
+    else if (run.cukeShown && cukeStreak >= CUKE_WINS) { levelPlan.bonus = 'reward'; cukeStreak = 0; }
+    if (levelPlan.bonus) { levelPlan.queue.unshift('cucumber'); levelPlan.fruits++; }
+  }
   buildLevel(levelPlan);
   wind = levelPlan.wind || 0;
   particles = [];
   popups = [];
   shake = 0;
   fruitsLeft = levelPlan.fruits;
+  queue = levelPlan.queue.slice();
+  total = levelPlan.fruits;
+  extra = 0;
+  cart = [];
+  coinsHere = (levelPlan.coins || []).filter(c => !c.got).map(c => ({ x: c.x, y: c.y, ref: c }));
+  show('shop', false);
   gameWon = levelOver = isDragging = false;
   cooldown = 0;
   overlayDelay = -1;
@@ -1896,6 +2064,7 @@ function initLevel() {
   const fresh = freshOn(level), who = FRUITS[fresh] || BUGS[fresh], odd = { wind: ['Watch the wind!', 'it blows fruits off course'], crate: ['Dynamite crate', 'hit it and... boom!'], birds: ['Birds in the sky', 'hit one – it drops and smashes'], fat: ['Fat bird!', 'drop it on their heads'] }[fresh];
   banner = !fresh ? null : { type: fresh, life: 4, text: who ? `New ${FRUITS[fresh] ? 'fruit' : 'bug'}: ${who.name}` : odd[0], about: who ? who.about : odd[1] };
   if (levelPlan.winter && !isWinter(level - 1)) banner = { type: 'winter', life: 4, text: 'Winter is here!', about: 'slippery ground, sharp icicles', next: banner };
+  if (levelPlan.bonus) banner = { type: 'cucumber', life: 4, text: levelPlan.bonus === 'intro' ? 'New fruit: Crazy Cucumber' : 'Bonus: Crazy Cucumber!', about: levelPlan.bonus === 'intro' ? 'bounces and shoots seeds' : `for ${CUKE_WINS} wins in a row`, next: banner };
   seen = [...new Set([...seen, ...levelPlan.queue, ...levelPlan.bugs.map(b => b.type)])];
   store(SEEN_KEY, seen);
   saveProgress();
@@ -1910,6 +2079,7 @@ function openMenu() {
   isDragging = false;
   overlayDelay = -1;
   show('overlay', false);
+  show('shop', false);
   show('ui', false);
   show('menuButton', false);
   show('menu', true);
@@ -1935,6 +2105,9 @@ function play() {
     ({ level, score, run } = saved);
     levelPlan = saved.plan;
     slices = saved.slices || 0;
+    coins = saved.coins || 0;
+    cukeStreak = saved.cukeStreak || 0;
+    if (!run.cuke) run.cuke = Math.max(level + 1, rint(6, 8)); // игра из прошлой версии
     streak = saved.streak || 0;
     for (const n of NOVELTIES) if (n !== run.start && !run.order.includes(n)) run.order.push(n); // новинки из свежей версии
     if (!run.winter) run.winter = level < 5 ? 6 : 5 + (level - 4) % 8; // в старой игре зима начнётся со следующего уровня
@@ -1993,7 +2166,7 @@ function openGuide() {
 // ---------- Ход игры ----------
 function canShoot() { return mode === 'game' && cooldown <= 0 && fruitsLeft > 0 && !levelOver; }
 
-function nextType(ahead = 0) { return levelPlan.queue[levelPlan.fruits - fruitsLeft + ahead]; }
+function nextType(ahead = 0) { return queue[total - fruitsLeft + ahead]; }
 
 function launchFruit(px, py) {
   if (!canShoot()) return;
@@ -2028,7 +2201,7 @@ function updateGame() {
     b.trail.push({ x: b.x, y: b.y });
     if (b.trail.length > 20) b.trail.shift();
     b.age += STEP;
-    if (b.type === 'banana' && b.touched && !b.sleep) { // кувыркается, пока скачет
+    if (HOPPERS[b.type] && b.touched && !b.sleep) { // кувыркается, пока скачет
       b.turn = (b.turn || 0) * (b.hops > 0 ? 0.995 : 0.93);
       b.tilt = b.hops > 0 || Math.abs(b.turn) > 1 ? b.tilt + b.turn * STEP : b.tilt * 0.85;
       if (b.tilt > Math.PI) b.tilt -= Math.PI * 2;
@@ -2042,6 +2215,8 @@ function updateGame() {
   for (let i = 0; i < SUBSTEPS; i++) {
     physicsStep(STEP / SUBSTEPS);
     for (const b of bodies) if (b.bounced) hopBanana(b);
+    if (seeds.length) moveSeeds(STEP / SUBSTEPS);
+    if (coinsHere.length) pickCoins(STEP / SUBSTEPS);
     moveBirds(STEP / SUBSTEPS);
     if (icicles.length) moveIcicles(STEP / SUBSTEPS);
     removeDead();
@@ -2059,10 +2234,13 @@ function updateGame() {
   }
   particles = particles.filter(p => p.life > 0);
 
-  // Фрукты кончились: ждём, пока всё успокоится и рассеется дым, но не дольше 8 секунд
-  if (!levelOver && fruitsLeft === 0 && sinceShot > 1 && !clouds.length && !bodies.some(b => b.dying) && !icicles.some(q => q.fall) && (sinceShot > 8 || bodies.every(b => b.sleep))) {
+  // Фрукты кончились: последний фрукт полторы секунды лежит спокойно - проигрыш, но не позже 4 секунд после выстрела.
+  // Игра под окном идёт дальше: если поздно упавшая доска добьёт последнего жука, окно сменится на победу.
+  if (bodies.some(b => b.kind === 'fruit' && !b.sleep) || seeds.length) stillFor = 0; else stillFor += STEP;
+  const calm = !clouds.length && !icicles.some(q => q.fall) && (stillFor > 1.5 || bodies.every(b => b.sleep));
+  if (!levelOver && fruitsLeft === 0 && sinceShot > 1 && !bodies.some(b => b.dying) && (sinceShot > 4 || calm)) {
     levelOver = true;
-    streak = 0;
+    streak = cukeStreak = 0;
     saveProgress();
     playFail();
     const left = bodies.filter(b => b.kind === 'bug').length;
@@ -2105,7 +2283,7 @@ function destroyBug(bug) {
     clouds.push({ x: bug.x, y: bug.y, life: CLOUD_TIME, seed: bug.id * 7, done: new Set([bug.id]) });
     playGas();
   }
-  if (levelOver) return;
+  if (levelOver) { if (!gameWon && mode === 'game' && !bodies.some(b => b.kind === 'bug')) lateWin(); return; }
   addScore(bug.type === 'helmet' ? 800 : bug.shotDown ? 1000 : 500, bug, bug.iced ? 'Iced!' : bug.poisoned ? 'Poisoned!' : bug.shotDown ? 'Shot down!' : '');
   if (!bodies.some(b => b.kind === 'bug')) {
     gameWon = levelOver = true;
@@ -2117,15 +2295,26 @@ function destroyBug(bug) {
 }
 
 let earned = 0, beaten = false;
+function lateWin() { // последний жук погиб уже под окном проигрыша
+  cart = [];
+  show('shop', false);
+  show('overlay', false);
+  gameWon = true;
+  finishLevel();
+  playVictory();
+  spawnConfetti();
+  overlayDelay = 1;
+}
 const number = n => String(n).replace(/\B(?=(\d{3})+$)/g, ',');
 
 // Три дольки - осталась половина фруктов, две - хотя бы один, одна - за победу
 function finishLevel() {
-  earned = fruitsLeft >= levelPlan.fruits / 2 ? 3 : fruitsLeft > 0 ? 2 : 1;
+  earned = extra ? 1 : fruitsLeft >= levelPlan.fruits / 2 ? 3 : fruitsLeft > 0 ? 2 : 1;
   const bonus = fruitsLeft * 300;
   score += bonus;
   slices += earned;
   streak++;
+  if (!levelPlan.bonus) cukeStreak++;
   beaten = scoreAtLevelStart < records.score && score > records.score;
   records.score = Math.max(records.score, score);
   records.streak = Math.max(records.streak, streak);
@@ -2162,7 +2351,8 @@ function showOverlay(text) {
   show('overlayPoints', gameWon);
   show('ribbon', gameWon && beaten);
   el('overlayButton').textContent = gameWon ? 'Next level' : 'Try again';
-  show('otherButton', !gameWon);
+  show('buyButton', !gameWon);
+  el('buyCoins').textContent = coins;
   show('overlay', true);
 }
 
@@ -2175,12 +2365,60 @@ function nextLevel() {
 
 function otherLevel() { // та же сложность, другая расстановка
   show('overlay', false);
+  show('shop', false);
   score = scoreAtLevelStart;
   levelPlan = null;
   initLevel();
 }
 
+// ---------- Магазин ----------
+const SHOP = ['lemon', 'banana', 'apple', 'peas', 'coco', 'melon', 'cucumber'];
+function wallet() { return coins - cart.reduce((sum, t) => sum + PRICES[t], 0); }
+function openShop() {
+  cart = [];
+  show('overlay', false);
+  show('shop', true);
+  el('shopList').innerHTML = '';
+  for (const type of SHOP) {
+    const card = document.createElement('div'), name = document.createElement('span'), buy = document.createElement('button'), many = document.createElement('i');
+    card.className = 'ware' + (type === 'cucumber' ? ' vip' : '');
+    name.textContent = FRUITS[type].name;
+    buy.innerHTML = `<b class="coin"></b>${PRICES[type]}`;
+    buy.onclick = () => { if (wallet() >= PRICES[type]) { cart.push(type); renderShop(); } };
+    buy.dataset.type = type; many.dataset.type = type;
+    card.append(many, portrait(type, true, 112), name, buy);
+    el('shopList').append(card);
+  }
+  renderShop();
+}
+function renderShop() {
+  const left = wallet();
+  el('shopWallet').innerHTML = `<b class="coin"></b>${left}`;
+  for (const b of el('shopList').querySelectorAll('button')) b.disabled = left < PRICES[b.dataset.type];
+  for (const i of el('shopList').querySelectorAll('i')) { const n = cart.filter(t => t === i.dataset.type).length; i.textContent = '×' + n; i.hidden = !n; }
+  el('shopPlay').textContent = cart.length ? `Play +${cart.length}` : 'Play';
+  show('shopPlay', cart.length > 0);
+  show('shopBack', !cart.length);
+  show('shopOther', !cart.length && coins < Math.min(...Object.values(PRICES))); // пропуск только тем, кому не на что купить
+}
+function closeShop() { cart = []; show('shop', false); show('overlay', true); }
+function useBought() { // докупленные фрукты продолжают ту же попытку
+  if (!cart.length) return;
+  coins = wallet();
+  queue.push(...cart);
+  total += cart.length; fruitsLeft += cart.length; extra += cart.length;
+  seen = [...new Set([...seen, ...cart])];
+  store(SEEN_KEY, seen);
+  cart = [];
+  show('shop', false);
+  levelOver = gameWon = false;
+  sinceShot = 0; cooldown = 0; overlayDelay = -1;
+  saveProgress();
+  updateUI();
+}
+
 function updateUI() {
+  el('coins').textContent = coins;
   el('level').textContent = level;
   el('score').textContent = number(score);
   el('fruits').textContent = fruitsLeft;
@@ -2683,13 +2921,14 @@ function draw() {
     ctx.fill();
   }
 
-  if (mode === 'menu') { drawMenuScene(); ctx.restore(); return; }
+  if (mode === 'menu') { drawMenuScene(); ctx.restore(); drawTurnHint(); return; }
   drawWind();
   drawQueue();
   drawSling();
   for (const b of bodies) if (b.kind === 'block') drawBlock(b);
   if (winter) { for (const b of bodies) if (b.snow) drawSnow(b); drawIcicles(); }
   for (const b of bodies) if (b.kind === 'bug') drawBug(b);
+  drawCoins();
   for (const b of bodies) if (b.kind === 'helmet') {
     ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.a); drawHelmet(0, 7, 0.95); ctx.restore();
   }
@@ -2700,6 +2939,7 @@ function draw() {
     });
     drawFruit(b.type, b.x, b.y, b.tilt, 1, b);
   }
+  drawSeeds();
   drawBirds();
   clouds.forEach(drawCloud);
   booms.forEach(drawBoom);
@@ -2742,6 +2982,29 @@ function draw() {
   drawBanner();
   if (readyFruit() && level < 4) label('Tap the screen!', WORLD_W / 2, 130, 28);
   ctx.restore();
+  drawTurnHint();
+}
+
+// На коричневой земле под игрой: телефон поворачивается набок
+function drawTurnHint() {
+  const top = offY + WORLD_H * scale, room = H - top;
+  if (H <= W || room < 150) return;
+  const cx = W / 2, cy = top + room * 0.42, t = calmMotion ? 1 : Math.min(1, Math.max(0, (gameTime % 3 - 0.6) / 1.2)), turn = -Math.PI / 2 * (t * t * (3 - 2 * t));
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.strokeStyle = 'rgba(255, 248, 228, 0.9)'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.arc(0, 0, 62, -Math.PI * 0.85, -Math.PI * 0.35); ctx.stroke(); // стрелка поворота
+  const ax = Math.cos(-Math.PI * 0.85) * 62, ay = Math.sin(-Math.PI * 0.85) * 62;
+  ctx.beginPath(); ctx.moveTo(ax - 2, ay - 12); ctx.lineTo(ax, ay); ctx.lineTo(ax + 12, ay - 3); ctx.stroke();
+  ctx.rotate(turn);
+  ctx.fillStyle = '#FFF8E4'; ctx.beginPath(); ctx.roundRect(-24, -42, 48, 84, 9); ctx.fill();
+  ctx.fillStyle = '#7CC4EA'; ctx.beginPath(); ctx.roundRect(-19, -34, 38, 68, 4); ctx.fill();
+  ctx.fillStyle = '#5A8A2E'; ctx.fillRect(-19, 14, 38, 20);
+  ctx.restore();
+  ctx.font = `bold ${Math.min(22, W / 19)}px ui-rounded, "Arial Rounded MT Bold", Arial, sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#FFF8E4';
+  ctx.fillText('Turn your phone sideways to play', cx, cy + 100);
 }
 
 // ---------- Управление ----------
