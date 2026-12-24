@@ -58,6 +58,10 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; -webkit-tap-
   .stat { font-size: 13px; padding: 4px 10px; }
   #ui { gap: 6px; }
 }
+@media (orientation: portrait) and (max-width: 600px) { /* не залезать под кнопку меню */
+  #ui { left: calc(58px + env(safe-area-inset-left, 0px)); right: calc(6px + env(safe-area-inset-right, 0px)); gap: 4px; }
+  .stat { font-size: min(13px, 3.1vw); padding: 4px min(8px, 1.8vw); }
+}
 
 .screen {
   position: fixed;
@@ -158,6 +162,12 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; -webkit-tap-
 #shop .row { align-items: center; }
 @media (max-height: 480px) { #shopList { grid-template-columns: repeat(7, 92px); } .ware canvas { width: 48px; height: 48px; } #shopHead { font-size: 19px; } }
 @media (orientation: portrait) { #shopList { grid-template-columns: repeat(3, 96px); } }
+@media (orientation: landscape) and (max-height: 480px) and (max-width: 779px) { /* маленький телефон: все семь в ряд */
+  #shop .card { padding: 14px 10px 16px; }
+  #shopList { grid-template-columns: repeat(7, minmax(0, 92px)); gap: 5px; }
+  .ware { font-size: min(13px, 1.9vw); padding: 6px 3px 8px; }
+  .ware button { min-width: 0; width: 100%; max-width: 70px; padding: 5px 2px; }
+}
 </style>
 </head>
 <body>
@@ -210,6 +220,17 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; -webkit-tap-
   </div>
 </div>
 <script>
+// Старые телефоны (iPhone 7 и раньше) не знают roundRect: рисуем рамку сами
+if (!CanvasRenderingContext2D.prototype.roundRect) CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, radii) {
+  const most = Math.min(w, h) / 2, [a, b, c, d] = (Array.isArray(radii) ? radii : [radii, radii, radii, radii]).map(r => Math.max(0, Math.min(r, most)));
+  this.moveTo(x + a, y);
+  this.arcTo(x + w, y, x + w, y + h, b);
+  this.arcTo(x + w, y + h, x, y + h, c);
+  this.arcTo(x, y + h, x, y, d);
+  this.arcTo(x, y, x + w, y, a);
+  this.closePath();
+};
+
 // ---------- Звук ----------
 // Всё синтезируется на лету: мягкие тона и шорохи через общий фильтр и лёгкое эхо.
 let audioCtx = null;
